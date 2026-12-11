@@ -23,7 +23,7 @@ class Settings(BaseSettings):
     symbols: Annotated[list[str], NoDecode] = Field(
         default_factory=lambda: ["BTC/USDT", "ETH/USDT", "SOL/USDT", "SUI/USDT"]
     )
-    data_source: str = "live"             # live | replay
+    data_source: str = "live"             # live | replay | synthetic
     replay_path: str = "data/replay"
     replay_speed: float = 10.0            # 1.0 = tempo real; 0 = máximo
 
