@@ -4,10 +4,12 @@ import type { Point } from '../lib/model'
 export function perSecond(points: Point[]): Point[] {
   const out: Point[] = []
   let lastSec = -1
+  // tick e kalman chegam com relógios diferentes e podem vir fora de ordem;
+  // o lightweight-charts exige tempo estritamente crescente (senão a tela quebra)
   for (const p of points) {
     const s = Math.floor(p.ts / 1000)
     if (s === lastSec) out[out.length - 1] = p
-    else { out.push(p); lastSec = s }
+    else if (s > lastSec) { out.push(p); lastSec = s }
   }
   return out
 }

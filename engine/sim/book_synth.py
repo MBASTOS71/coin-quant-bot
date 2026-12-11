@@ -17,6 +17,25 @@ PROFILE = {
     "ETH/USDT": (0.4, 120_000.0),
     "SOL/USDT": (1.0, 40_000.0),
     "SUI/USDT": (2.5, 15_000.0),
+    # top-20 por volume (dez/2026): mediana de 12 amostras do bookTicker em
+    # 2026-12-11; profundidade = topo do livro, com piso de 500 USDT.
+    "ZEC/USDT": (0.4, 500.0),
+    "XRP/USDT": (1.3, 19_000.0),
+    "BNB/USDT": (0.2, 7_000.0),
+    "AT/USDT": (6.7, 800.0),
+    "NEAR/USDT": (3.9, 7_800.0),
+    "TRX/USDT": (3.7, 23_800.0),
+    "LTC/USDT": (2.5, 800.0),
+    "EDEN/USDT": (6.5, 500.0),
+    "PEPE/USDT": (27.8, 198_500.0),
+    "DOGE/USDT": (2.1, 4_600.0),
+    "STRK/USDT": (2.5, 500.0),
+    "XLM/USDT": (8.2, 6_900.0),
+    "ALGO/USDT": (9.9, 2_000.0),
+    "SHELL/USDT": (12.9, 500.0),
+    "ENA/USDT": (10.5, 23_500.0),
+    "BARD/USDT": (25.5, 500.0),
+    "UNI/USDT": (2.7, 6_300.0),
 }
 DEFAULT_PROFILE = (3.0, 10_000.0)
 
