@@ -294,6 +294,7 @@ class DecisionTraceEntry(_Base):
 WsTopic = Literal[
     "hello", "tick", "book", "trade", "kalman", "signal", "order", "fill",
     "portfolio", "risk", "trace", "heartbeat", "error",
+    "analytics",  # aditivo: bowtie, ACF, VWAP, hedge (engine/strategy/continuous.py::analytics)
 ]
 
 

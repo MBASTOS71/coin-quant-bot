@@ -11,7 +11,7 @@ from engine.schemas import Action, DecisionTraceEntry, Portfolio, Signal
 from engine.strategy.continuous import ContinuousStrategy, StrategyConfig
 from engine.trace.decision_trace import DecisionTrace
 
-from .conftest import make_book
+from tests.quant_helpers import make_book
 
 T0 = 1_765_411_200_000  # ms
 

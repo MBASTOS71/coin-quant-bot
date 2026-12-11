@@ -12,7 +12,7 @@ from engine.models.types import Side
 from engine.models.vwap import FillVWAP, RollingVWAP
 from engine.schemas import KalmanState, PriceLevel
 
-from .conftest import make_book
+from tests.quant_helpers import make_book
 
 
 # ----------------------------------------------------------------- microprice
@@ -121,12 +121,15 @@ def test_portfolio_fill_pnl_fees_and_matching():
     p = Portfolio(cash=100, initial_equity=100)
     p.apply_fill("BTC/USDT", Side.BUY, 0.2, 100.0, 10, ts=0)  # 20 USDT + 0.02 taxa
     assert p.cash == pytest.approx(79.98)
-    assert p.matched_inventory_pct() == 0.0
-    assert p.position_imbalance_pct() == pytest.approx(100.0)
+    assert p.matched_inventory() == 0.0
+    assert p.position_imbalance({"BTC/USDT": 100.0}) == 1.0  # tudo num ativo só
+    p.apply_fill("ETH/USDT", Side.BUY, 1.0, 10.0, 10, ts=0)
+    assert p.position_imbalance({"BTC/USDT": 100.0, "ETH/USDT": 10.0}) == pytest.approx(10 / 30)
+    p.apply_fill("ETH/USDT", Side.SELL, 1.0, 10.0, 10, ts=0)
     r = p.apply_fill("BTC/USDT", Side.SELL, 0.2, 101.0, 10, ts=1)
     assert r.realized_pnl == pytest.approx(0.2 * 101 * (1 - 1e-3) - 20.02)
-    assert p.matched_inventory_pct() == pytest.approx(100.0)
-    assert p.equity({}) == pytest.approx(100 + r.realized_pnl)
+    assert p.matched_inventory() == pytest.approx(1.0)
+    assert p.equity({}) == pytest.approx(100 + r.realized_pnl + p.positions["ETH/USDT"].realized_pnl)
 
 
 def test_portfolio_never_shorts_nor_overspends():

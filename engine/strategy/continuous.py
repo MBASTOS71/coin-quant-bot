@@ -107,6 +107,7 @@ class _SymState:
     last_obs_ts: Optional[float] = None
     last_eval_ts: float = -1e18  # segundos
     last_trade_ts: float = -1e18  # segundos
+    last_reject_ts: float = -1e18  # segundos
     entry_edge_bps: float = 0.0
     pending: bool = False
     pending_since: float = 0.0
@@ -211,6 +212,10 @@ class ContinuousStrategy:
                 why = f"reversão do modelo: {sell_edge.reason}"
             elif pos.opened_ts is not None and ts - pos.opened_ts >= cfg.max_hold_s:
                 why = f"tempo máximo {cfg.max_hold_s / 3600:.1f}h (pnl {net_bps:+.1f}bps)"
+            if why and ts - st.last_reject_ts < cfg.cooldown_s:
+                self.trace.record(book.ts, sym, Action.HOLD, f"saída pendente após rejeição ({why})",
+                                  edge_bps=sell_edge.gross_bps, threshold_bps=sell_edge.required_bps, **ctx)
+                return None
             if why:
                 st.last_signal.action = Action.FLATTEN if flatten else Action.SELL
                 return self._emit(book, st, Side.SELL, pos.qty, exit_px, why, sell_edge, fair_h, ctx, flatten)
@@ -297,7 +302,7 @@ class ContinuousStrategy:
     def on_reject(self, symbol: str, ts_ms: int, reason: str) -> None:
         st = self.sym[symbol]
         st.pending = False
-        st.last_trade_ts = ms_to_s(ts_ms)
+        st.last_trade_ts = st.last_reject_ts = ms_to_s(ts_ms)
         self.trace.record(ts_ms, symbol, Action.BLOCKED, f"ordem rejeitada: {reason}")
 
     def set_external_kill(self, on: bool) -> None:
@@ -357,9 +362,9 @@ class ContinuousStrategy:
             starting_equity_usd=self.portfolio.initial_equity, day_start_equity_usd=self._day_start_equity,
             realized_pnl_usd=self.portfolio.realized_pnl(), unrealized_pnl_usd=self.portfolio.unrealized_pnl(self.marks),
             positions=positions,
-            matched_inventory_pct=self.portfolio.matched_inventory_pct(),
-            position_imbalance_pct=self.portfolio.position_imbalance_pct(),
-            trades_count=perf["trades"], win_rate=perf["win_rate_pct"],
+            matched_inventory_pct=self.portfolio.matched_inventory(),
+            position_imbalance_pct=self.portfolio.position_imbalance(self.marks),
+            trades_count=perf["trades"], win_rate=perf["win_rate_pct"] / 100.0,
             avg_trade_pnl_usd=perf["pnl_mean"], median_trade_pnl_usd=perf["pnl_median"],
             trades_per_hour=perf["trades_per_hour"],
         )

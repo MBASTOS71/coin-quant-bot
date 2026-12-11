@@ -10,9 +10,10 @@ Aqui ``q`` é a fração da posição máxima permitida (0..1 em spot long-only)
 em segundos. O skew em bps desloca o fair para baixo quando estamos comprados:
 fica mais difícil comprar mais e mais fácil vender.
 
-% Matched Inventory  = qty vendida (pareada com compras) / qty comprada
-% Position Imbalance = (notional comprado - notional vendido) /
-                       (notional comprado + notional vendido)
+Matched Inventory  = custo da qty vendida (pareada com compras) / custo da qty comprada
+Position Imbalance = (maior exposição - menor exposição) / exposição total,
+                     entre os ativos com posição (mesma definição de engine/execution)
+Ambos em fração 0..1, como no contrato publicado.
 """
 from __future__ import annotations
 
@@ -106,15 +107,22 @@ class Portfolio:
     def unrealized_pnl(self, marks: dict[str, float]) -> float:
         return sum(p.qty * (marks.get(s, p.avg_cost) - p.avg_cost) for s, p in self.positions.items())
 
-    def matched_inventory_pct(self) -> float:
-        bq = sum(p.bought_qty * (p.bought_notional / p.bought_qty if p.bought_qty else 0) for p in self.positions.values())
-        sq = sum(min(p.sold_qty, p.bought_qty) * (p.bought_notional / p.bought_qty if p.bought_qty else 0) for p in self.positions.values())
-        return 100.0 * sq / bq if bq > 0 else 100.0
+    def matched_inventory(self) -> float:
+        bought = sold = 0.0
+        for p in self.positions.values():
+            if p.bought_qty <= 0:
+                continue
+            avg_buy = p.bought_notional / p.bought_qty
+            bought += p.bought_notional
+            sold += min(p.sold_qty, p.bought_qty) * avg_buy
+        return sold / bought if bought > 0 else 0.0
 
-    def position_imbalance_pct(self) -> float:
-        b = sum(p.bought_notional for p in self.positions.values())
-        s = sum(p.sold_notional for p in self.positions.values())
-        return 100.0 * (b - s) / (b + s) if (b + s) > 0 else 0.0
+    def position_imbalance(self, marks: dict[str, float]) -> float:
+        ex = [p.qty * marks.get(s, p.avg_cost) for s, p in self.positions.items() if p.qty > 0]
+        tot = sum(ex)
+        if tot <= 0:
+            return 0.0
+        return 1.0 if len(ex) == 1 else (max(ex) - min(ex)) / tot
 
 
 @dataclass(slots=True)

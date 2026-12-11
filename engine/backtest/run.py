@@ -95,7 +95,7 @@ def main(argv: list[str] | None = None) -> None:
     print(f"Equity final : {pf.equity_usd:.4f} USDT ({ret:+.2f}%)  | taxas pagas {an['fees_paid_usd']:.4f}")
     print(f"Trades       : {p['trades']}  | win rate {p['win_rate_pct']:.1f}%  | trades/h {p['trades_per_hour']:.2f}")
     print(f"PnL/trade    : média {p['pnl_mean']:+.4f}  mediana {p['pnl_median']:+.4f}  | PF {p['profit_factor']}")
-    print(f"Matched inv  : {pf.matched_inventory_pct:.1f}%  | imbalance {pf.position_imbalance_pct:+.1f}%")
+    print(f"Matched inv  : {pf.matched_inventory_pct * 100:.1f}%  | imbalance {pf.position_imbalance_pct * 100:.1f}%")
     print(f"Hedge        : {an['hedge']['action']} ({an['hedge']['reason']})")
     print(f"Decisões     : {an['decision_counts']}")
     for s in strat.cfg.symbols:

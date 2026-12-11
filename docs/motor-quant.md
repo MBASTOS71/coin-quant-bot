@@ -67,8 +67,9 @@ entra por `ContinuousStrategy.set_external_kill(True)`.
 
 - PnL por trade = venda − taxa − qty · custo médio (custo médio inclui taxa de compra)
 - Média, mediana, win rate, trades/h, profit factor: `PerformanceTracker.summary()`
-- % Matched Inventory = qty vendida pareada / qty comprada (em USDT de custo)
-- % Position Imbalance = (notional comprado − vendido) / (comprado + vendido)
+- Matched Inventory = qty vendida pareada / qty comprada (em USDT de custo), fração 0..1
+- Position Imbalance = (maior − menor exposição entre ativos) / exposição total, fração 0..1
+- No `Portfolio` publicado, `win_rate`, `matched_inventory_pct` e `position_imbalance_pct` são frações 0..1
 - Payoff Bowtie: retorno líquido do trade (bps) vs. movimento do subjacente durante
   a posição (bps), com bandas p10/p50/p90 por faixa (`payoff_bowtie()`)
 
@@ -88,7 +89,7 @@ strat.analytics()  # bowtie, ACF, VWAP, hedge (fora do contrato v1)
 ## 8. Backtest rápido
 
 ```bash
-pip install -r engine/requirements.txt
+pip install -r requirements.txt -r requirements-dev.txt
 python -m engine.backtest.run --hours 6 --seed 7              # sintético com regimes de tendência
 python -m engine.backtest.run --hours 6 --trend-bps-s 0       # passeio aleatório: deve ficar parado
 python -m engine.backtest.run --csv data/replay/book.csv      # ts,symbol,bid,bid_qty,ask,ask_qty

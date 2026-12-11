@@ -1,9 +1,5 @@
-import sys
-from pathlib import Path
-
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-
-from engine.schemas import OrderBookL2, PriceLevel  # noqa: E402
+"""Helpers dos testes do motor quant (sem fixtures, para não colidir com conftest.py)."""
+from engine.schemas import OrderBookL2, PriceLevel
 
 
 def make_book(symbol="BTC/USDT", ts=0, bid=100.0, ask=100.01, bid_qty=1.0, ask_qty=1.0, levels=5, step=0.01, depth_qty=None):
