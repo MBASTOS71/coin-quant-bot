@@ -19,5 +19,9 @@ export function median(a: number[]) {
   const m = s.length >> 1
   return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2
 }
-/** Config do backend usa fração (0.20); aceita também percentual (20). */
-export const asPct = (x: number | undefined | null) => (x == null ? 0 : Math.abs(x) <= 1 ? x * 100 : x)
+/**
+ * Todo campo `*_pct` / `win_rate` do contrato é FRAÇÃO (0..1), como em
+ * engine/config.py (max_position_pct=0.20) e engine/execution/portfolio.py.
+ * Converte para % só na exibição. (Exceção: analytics.performance.win_rate_pct já vem em %.)
+ */
+export const pct = (x: number | undefined | null) => (x ?? 0) * 100

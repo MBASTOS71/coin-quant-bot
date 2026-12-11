@@ -131,6 +131,16 @@ export function apply(m: WsEnvelope) {
   }
 }
 
+/** VWAP de fills por ativo e lado, a partir do buffer de fills (últimos MAX_FILLS). */
+export function fillVwap(symbol: string) {
+  let bpq = 0, bq = 0, spq = 0, sq = 0
+  for (const f of buf.fills) {
+    if (f.symbol !== symbol || f.kind === 'SETTLED') continue
+    if (f.side === 'BUY') { bpq += f.price * f.qty; bq += f.qty } else { spq += f.price * f.qty; sq += f.qty }
+  }
+  return { buy: bq ? bpq / bq : null, sell: sq ? spq / sq : null }
+}
+
 interface UIState {
   version: number
   connected: boolean

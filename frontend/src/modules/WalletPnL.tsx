@@ -1,8 +1,8 @@
 import { useMemo } from 'react'
 import { Badge, Panel, Stat } from '../components/Panel'
 import { EChart, axisCommon, type EOption } from '../components/EChart'
-import { buf, useTick, useUI } from '../lib/store'
-import { C, fmtPx, fmtSigned, fmtUsd, short } from '../lib/theme'
+import { buf, fillVwap, useTick, useUI } from '../lib/store'
+import { C, fmtPx, fmtSigned, fmtUsd, pct, short } from '../lib/theme'
 
 export function WalletPnL() {
   useTick(400)
@@ -12,8 +12,9 @@ export function WalletPnL() {
   const pnl = pf ? pf.equity_usd - pf.starting_equity_usd : 0
   const pnlPct = pf ? (pnl / pf.starting_equity_usd) * 100 : 0
   const day = pf ? ((pf.equity_usd - pf.day_start_equity_usd) / pf.day_start_equity_usd) * 100 : 0
-  const matched = pf?.matched_inventory_pct ?? 0
-  const vwap = buf.last[sel]?.vwap
+  const matched = pct(pf?.matched_inventory_pct)
+  const fv = fillVwap(sel)
+  const wr = pct(pf?.win_rate)
   return (
     <Panel title="Wallet" sub={`paper · ${h?.config.paper_starting_capital ?? 100} USDT`} right={<Badge tone="warn">PAPER</Badge>}>
       <div className="flex h-full flex-col gap-2 p-2.5">
@@ -29,9 +30,9 @@ export function WalletPnL() {
         <div className="grid grid-cols-4 gap-2">
           <Stat small label="Equity" value={pf ? fmtUsd(pf.equity_usd) : '—'} />
           <Stat small label="Trades/hr" value={(pf?.trades_per_hour ?? 0).toFixed(1)} />
-          <Stat small label="Win rate" value={`${(pf?.win_rate ?? 0).toFixed(1)}%`} tone={(pf?.win_rate ?? 0) >= 50 ? 'buy' : 'warn'} />
-          <Stat small label={`VWAP ${short(sel)}`} value={vwap ? fmtPx(vwap) : '—'} />
-          <Stat small label="Cash" value={pf ? fmtUsd(pf.cash_usd) : '—'} />
+          <Stat small label="Win rate" value={`${wr.toFixed(1)}%`} tone={wr >= 50 ? 'buy' : 'warn'} />
+          <Stat small label={`VWAP buy ${short(sel)}`} value={fv.buy ? fmtPx(fv.buy) : '—'} tone="buy" />
+          <Stat small label={`VWAP sell ${short(sel)}`} value={fv.sell ? fmtPx(fv.sell) : '—'} tone="sell" />
           <Stat small label="Trades" value={pf?.trades_count ?? 0} />
           <Stat small label="Dia" value={`${day >= 0 ? '+' : ''}${day.toFixed(2)}%`} tone={day >= 0 ? 'buy' : 'sell'} />
           <Stat small label="uPnL" value={fmtSigned(pf?.unrealized_pnl_usd ?? 0, 3)} tone={(pf?.unrealized_pnl_usd ?? 0) >= 0 ? 'buy' : 'sell'} />

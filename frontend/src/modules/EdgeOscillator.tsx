@@ -3,7 +3,7 @@ import { createChart, createSeriesMarkers, HistogramSeries, LineSeries, type ICh
 import { Panel, Stat } from '../components/Panel'
 import { lwBase, perSecond, sec } from '../components/LWChart'
 import { buf, useTick, useUI } from '../lib/store'
-import { C, short } from '../lib/theme'
+import { C, pct, short } from '../lib/theme'
 
 /**
  * Model-Book Edge Oscillator: fair (Kalman) vs mid do livro no painel de cima;
@@ -56,8 +56,8 @@ export function EdgeOscillator() {
       <div className="absolute inset-y-0 right-0 flex w-[118px] flex-col justify-around border-l border-line px-2.5 py-1">
         <Stat small label="Model-book edge" value={last ? `${last.edge_bps >= 0 ? '+' : ''}${last.edge_bps.toFixed(1)}bps` : '—'} tone={last && last.edge_bps >= last.threshold_bps ? 'buy' : last && last.edge_bps < 0 ? 'sell' : undefined} />
         <Stat small label="Limiar 2x custo" value={last ? `${last.threshold_bps.toFixed(1)}bps` : '—'} tone="warn" />
-        <Stat small label="Matched inv" value={`${(pf?.matched_inventory_pct ?? 0).toFixed(2)}%`} tone="info" />
-        <Stat small label="Pos imbalance" value={`${(pf?.position_imbalance_pct ?? 0).toFixed(2)}%`} />
+        <Stat small label="Matched inv" value={`${pct(pf?.matched_inventory_pct).toFixed(2)}%`} tone="info" />
+        <Stat small label="Pos imbalance" value={`${pct(pf?.position_imbalance_pct).toFixed(2)}%`} />
         <Stat small label="Trades / hr" value={(pf?.trades_per_hour ?? 0).toFixed(1)} />
       </div>
     </Panel>

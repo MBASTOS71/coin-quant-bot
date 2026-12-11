@@ -173,7 +173,7 @@ export class MockEngine {
         { rule: 'edge>=2x_cost', passed: true, value: g.edge_buy_bps, limit: g.threshold_bps },
         { rule: 'kill_switch', passed: !this.kill },
         { rule: 'min_notional', passed: notional >= MIN_NOTIONAL, value: notional, limit: MIN_NOTIONAL },
-        { rule: 'max_position_pct', passed: notional <= cap + 1e-9, value: (notional / equity) * 100, limit: MAX_POS_PCT * 100 },
+        { rule: 'max_position_pct', passed: notional <= cap + 1e-9, value: notional / equity, limit: MAX_POS_PCT },
         { rule: 'max_slippage_bps', passed: slip <= MAX_SLIP_BPS, value: slip, limit: MAX_SLIP_BPS },
       ]
       if (checks.some((c) => !c.passed)) {
@@ -284,7 +284,9 @@ export class MockEngine {
       symbol, ts: now, qty: st.qty, avg_price: st.avg, mark_price: st.mark, notional_usd: st.qty * st.mark,
       unrealized_pnl_usd: st.qty * (st.mark - st.avg), realized_pnl_usd: st.realized, exposure_pct: equity ? (st.qty * st.mark) / equity : 0,
     }))
-    const inv = positions.reduce((a, p) => a + p.notional_usd, 0)
+    const ex = positions.map((p) => p.notional_usd)
+    const totEx = ex.reduce((a, b) => a + b, 0)
+    const imbalance = totEx > 0 && ex.length > 1 ? (Math.max(...ex) - Math.min(...ex)) / totEx : 0
     const r = this.realized
     const sorted = [...r].sort((a, b) => a - b)
     const hrs = Math.max((now - this.t0) / 3.6e6, 1 / 60)
@@ -292,9 +294,10 @@ export class MockEngine {
     return {
       ts: now, mode: 'PAPER', cash_usd: this.cash, equity_usd: equity, starting_equity_usd: CAPITAL0, day_start_equity_usd: this.dayStart,
       realized_pnl_usd: realized, unrealized_pnl_usd: positions.reduce((a, p) => a + p.unrealized_pnl_usd, 0), positions,
-      matched_inventory_pct: this.boughtCost ? Math.min(100, (this.soldCost / this.boughtCost) * 100) : 100,
-      position_imbalance_pct: equity ? (inv / equity) * 100 : 0,
-      trades_count: r.length, win_rate: r.length ? (r.filter((x) => x > 0).length / r.length) * 100 : 0,
+      // frações 0..1, mesmas definições de engine/execution/portfolio.py
+      matched_inventory_pct: this.boughtCost ? Math.min(1, this.soldCost / this.boughtCost) : 0,
+      position_imbalance_pct: imbalance,
+      trades_count: r.length, win_rate: r.length ? r.filter((x) => x > 0).length / r.length : 0,
       avg_trade_pnl_usd: r.length ? realized / r.length : 0, median_trade_pnl_usd: sorted.length ? sorted[sorted.length >> 1] : 0,
       trades_per_hour: r.length / hrs,
     }
@@ -329,7 +332,7 @@ export class MockEngine {
     }
     return {
       performance: { trades: pnls.length, pnl_total: pnls.reduce((a, b) => a + b, 0), pnl_mean: pf.avg_trade_pnl_usd, pnl_median: pf.median_trade_pnl_usd,
-        win_rate_pct: pf.win_rate, trades_per_hour: pf.trades_per_hour, avg_win: mean(wins), avg_loss: mean(losses),
+        win_rate_pct: (pf.win_rate ?? 0) * 100, trades_per_hour: pf.trades_per_hour, avg_win: mean(wins), avg_loss: mean(losses),
         profit_factor: losses.length && losses.reduce((a, b) => a + b, 0) < 0 ? wins.reduce((a, b) => a + b, 0) / -losses.reduce((a, b) => a + b, 0) : null },
       bowtie: { points: pts, bins, asymmetry: pts.length ? mean(up) + mean(dn) : null },
       kalman, fees_paid_usd: this.fees, daily_kill: this.kill,
@@ -340,11 +343,11 @@ export class MockEngine {
 
   private risk(pf: Portfolio, now: number): RiskState {
     const open_exposure_pct: Record<string, number> = {}
-    for (const p of pf.positions) open_exposure_pct[p.symbol] = p.exposure_pct * 100
+    for (const p of pf.positions) open_exposure_pct[p.symbol] = p.exposure_pct
     return {
       ts: now, dry_run: true, mode: 'PAPER', kill_switch: this.kill, kill_reason: this.killReason,
-      daily_pnl_pct: ((pf.equity_usd - this.dayStart) / this.dayStart) * 100, max_daily_loss_pct: DAILY_LOSS_PCT * 100,
-      max_position_pct: MAX_POS_PCT * 100, max_slippage_bps: MAX_SLIP_BPS, edge_cost_multiplier: EDGE_MULT,
+      daily_pnl_pct: (pf.equity_usd - this.dayStart) / this.dayStart, max_daily_loss_pct: DAILY_LOSS_PCT,
+      max_position_pct: MAX_POS_PCT, max_slippage_bps: MAX_SLIP_BPS, edge_cost_multiplier: EDGE_MULT,
       min_notional_usd: MIN_NOTIONAL, hedge_enabled: false, session_filter_active: false, open_exposure_pct, breaches: [],
     }
   }

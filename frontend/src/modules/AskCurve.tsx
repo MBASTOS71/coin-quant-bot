@@ -2,7 +2,7 @@ import { useMemo } from 'react'
 import { Panel } from '../components/Panel'
 import { EChart, axisCommon, type EOption } from '../components/EChart'
 import { buf, useTick, useUI } from '../lib/store'
-import { C, asPct, fmtPx, short } from '../lib/theme'
+import { C, fmtPx, short } from '../lib/theme'
 
 /** Caminha o livro para um notional em USDT; devolve preço médio e slippage vs melhor ask. */
 function walk(levels: { price: number; qty: number }[], notional: number) {
@@ -24,7 +24,7 @@ export function AskCurve() {
   const book = buf.books[sel]
   const last = buf.last[sel]
   const eq = buf.portfolio?.equity_usd ?? 100
-  const size = eq * (asPct(buf.hello?.config.max_position_pct ?? 0.2) / 100)
+  const size = eq * (buf.hello?.config.max_position_pct ?? 0.2)
   const w = book ? walk(book.asks, size) : null
   const option = useMemo<EOption>(() => {
     if (!book) return {}

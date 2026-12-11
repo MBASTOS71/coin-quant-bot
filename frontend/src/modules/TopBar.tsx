@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { Badge } from '../components/Panel'
 import { setKillSwitch } from '../lib/ws'
 import { buf, useTick, useUI } from '../lib/store'
-import { asPct, fmtPct, fmtPx, fmtUsd, short } from '../lib/theme'
+import { pct, fmtPct, fmtPx, fmtUsd, short } from '../lib/theme'
 
 function Clock() {
   const [t, setT] = useState(() => new Date())
@@ -88,8 +88,8 @@ export function TopBar() {
         })}
         <div className="h-8 w-px bg-line" />
         <Kpi label="Equity" value={pf ? fmtUsd(pf.equity_usd) : '—'} />
-        <Kpi label="Matched Inv" value={pf ? fmtPct(pf.matched_inventory_pct ?? 0) : '—'} tone="buy" />
-        <Kpi label="Pos Imbalance" value={pf ? fmtPct(pf.position_imbalance_pct ?? 0) : '—'} tone={pf && (pf.position_imbalance_pct ?? 0) > 60 ? 'warn' : undefined} />
+        <Kpi label="Matched Inv" value={pf ? fmtPct(pct(pf.matched_inventory_pct)) : '—'} tone="buy" />
+        <Kpi label="Pos Imbalance" value={pf ? fmtPct(pct(pf.position_imbalance_pct)) : '—'} tone={pf && pct(pf.position_imbalance_pct) > 60 ? 'warn' : undefined} />
         <div className="h-8 w-px bg-line" />
         <div className="text-right leading-tight">
           <div className="text-[15px] font-semibold text-ink"><Clock /> <span className="text-[10px] text-dim">UTC</span></div>
@@ -116,8 +116,8 @@ export function Ticker() {
   const rules = c ? [
     `MODO ${h.mode} · DRY_RUN=${h.dry_run}`,
     `EDGE ≥ ${c.edge_cost_multiplier ?? 2}× (FEE ${c.taker_fee_bps ?? 10}bps + SLIPPAGE)`,
-    `MÁX ${asPct(c.max_position_pct).toFixed(0)}% DO CAPITAL POR POSIÇÃO`,
-    `KILL SWITCH PERDA DIÁRIA ${asPct(c.max_daily_loss_pct).toFixed(1)}%`,
+    `MÁX ${pct(c.max_position_pct).toFixed(0)}% DO CAPITAL POR POSIÇÃO`,
+    `KILL SWITCH PERDA DIÁRIA ${pct(c.max_daily_loss_pct).toFixed(1)}%`,
     `SLIPPAGE MÁX ${c.max_slippage_bps ?? 10}bps`,
     `MIN NOTIONAL ${c.min_notional_usd ?? 10} USDT`,
     `HEDGE ${c.hedge_enabled ? 'LIGADO' : 'DESLIGADO'}`,

@@ -35,8 +35,10 @@ passa para o simulador e mostra o badge `MOCK FEED`.
 Consome `docs/ws-protocol.md` (schema 1.0.0). `src/lib/schema.ts` espelha
 `engine/schemas.py`; `src/lib/store.ts::apply()` converte os envelopes para o
 modelo interno (`src/lib/model.ts`). Kill switch usa REST (`POST /risk/kill`;
-liberar pede o `KILL_RESUME_TOKEN`). Valores de config em fração (0.20) ou em
-percentual (20) são aceitos (`asPct`).
+liberar pede o `KILL_RESUME_TOKEN`). Todo campo `*_pct` e `win_rate` do contrato é
+fração 0..1 (como em `engine/config.py`); o front converte para % só na
+exibição (`pct()` em `lib/theme.ts`). VWAP de fills é calculado por ativo e
+por lado a partir dos fills recebidos (`fillVwap()` em `lib/store.ts`).
 
 ## Performance
 

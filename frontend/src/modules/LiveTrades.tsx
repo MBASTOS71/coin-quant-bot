@@ -1,5 +1,5 @@
 import { Badge, Panel } from '../components/Panel'
-import { buf, useTick } from '../lib/store'
+import { buf, fillVwap, useTick } from '../lib/store'
 import { fmtPx, fmtSigned, fmtTime, fmtUsd, short } from '../lib/theme'
 
 const TONE = { BUY: 'buy', SELL: 'sell', SETTLED: 'warn', HEDGED: 'info' } as const
@@ -7,6 +7,8 @@ const TONE = { BUY: 'buy', SELL: 'sell', SETTLED: 'warn', HEDGED: 'info' } as co
 export function LiveTrades() {
   useTick(400)
   const fills = buf.fills.slice(0, 60)
+  const vw: Record<string, ReturnType<typeof fillVwap>> = {}
+  for (const f of fills) vw[f.symbol] ??= fillVwap(f.symbol)
   const counts = { BUY: 0, SELL: 0, SETTLED: 0, HEDGED: 0 }
   for (const f of buf.fills) counts[f.kind]++
   return (
@@ -25,14 +27,14 @@ export function LiveTrades() {
               <th className="px-1 text-right font-normal">preço</th>
               <th className="px-1 text-right font-normal">qtd</th>
               <th className="px-1 text-right font-normal">valor</th>
-              <th className="px-1 text-right font-normal">vwap</th>
+              <th className="px-1 text-right font-normal" title="VWAP dos fills do ativo no mesmo lado">vwap fill</th>
               <th className="px-1 text-right font-normal">slip/pnl</th>
               <th className="px-2 text-right font-normal">utc</th>
             </tr>
           </thead>
           <tbody>
             {fills.map((f) => {
-              const vwap = buf.last[f.symbol]?.vwap
+              const vwap = f.side === 'BUY' ? vw[f.symbol].buy : vw[f.symbol].sell
               const settled = f.kind === 'SETTLED'
               const pnl = f.realized_pnl_usd ?? 0
               return (

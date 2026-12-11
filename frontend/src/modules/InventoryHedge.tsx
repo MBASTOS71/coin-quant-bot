@@ -2,7 +2,7 @@ import { useMemo } from 'react'
 import { Badge, Panel } from '../components/Panel'
 import { EChart, axisCommon, type EOption } from '../components/EChart'
 import { buf, useTick } from '../lib/store'
-import { C, SYM_COLORS, asPct, fmtTime, fmtUsd, short } from '../lib/theme'
+import { C, SYM_COLORS, pct, fmtTime, fmtUsd, short } from '../lib/theme'
 
 /**
  * Quant Metrics · Inventory & Hedge: por ativo, divergência book vs modelo
@@ -12,7 +12,7 @@ import { C, SYM_COLORS, asPct, fmtTime, fmtUsd, short } from '../lib/theme'
 export function InventoryHedge() {
   const v = useTick(700)
   const syms = buf.hello?.symbols ?? []
-  const cap = asPct(buf.hello?.config.max_position_pct ?? 0.2)
+  const cap = pct(buf.hello?.config.max_position_pct ?? 0.2)
   const option = useMemo<EOption>(() => {
     const n = syms.length || 1
     const h = 100 / n
@@ -42,7 +42,7 @@ export function InventoryHedge() {
         <div className="text-[9.5px] uppercase tracking-[0.12em] text-dim">Exposição / limite {cap.toFixed(0)}%</div>
         {syms.map((s) => {
           const p = buf.portfolio?.positions.find((x) => x.symbol === s)
-          const ex = asPct(p?.exposure_pct ?? 0)
+          const ex = pct(p?.exposure_pct)
           return (
             <div key={s}>
               <div className="flex justify-between"><span style={{ color: SYM_COLORS[s] }}>{short(s)}</span><span className="num text-ink">{fmtUsd(p?.notional_usd ?? 0)} · {ex.toFixed(1)}%</span></div>

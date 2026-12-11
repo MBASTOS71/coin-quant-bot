@@ -2,7 +2,7 @@ import { useMemo } from 'react'
 import { Panel } from '../components/Panel'
 import { EChart, axisCommon, type EOption } from '../components/EChart'
 import { buf, useTick } from '../lib/store'
-import { C, fmtSigned, fmtTime, fmtUsd, short } from '../lib/theme'
+import { C, fmtSigned, fmtTime, fmtUsd, pct, short } from '../lib/theme'
 
 const LV = { info: 'text-mute', edge: 'text-buy', warn: 'text-warn', risk: 'text-sell' } as const
 const KIND = { buy: 'text-buy', sell: 'text-sell', flatten: 'text-warn', blocked: 'text-sell', hold: 'text-dim', hedge: 'text-info', order: 'text-sell', error: 'text-sell' } as Record<string, string>
@@ -76,8 +76,8 @@ export function PhasePortrait() {
           </div>
           <div className="flex justify-between"><span className="text-mute">máx residual</span><span className="num text-warn">{fmtUsd(maxInv)}</span></div>
           <div className="flex justify-between"><span className="text-mute">uPnL</span><span className={`num ${(pf?.unrealized_pnl_usd ?? 0) >= 0 ? 'text-buy' : 'text-sell'}`}>{fmtSigned(pf?.unrealized_pnl_usd ?? 0, 4)}</span></div>
-          <div className="flex justify-between"><span className="text-mute">imbalance</span><span className="num text-ink">{(pf?.position_imbalance_pct ?? 0).toFixed(2)}%</span></div>
-          <div className="flex justify-between"><span className="text-mute">matched</span><span className="num text-buy">{(pf?.matched_inventory_pct ?? 0).toFixed(2)}%</span></div>
+          <div className="flex justify-between"><span className="text-mute">imbalance</span><span className="num text-ink">{pct(pf?.position_imbalance_pct).toFixed(2)}%</span></div>
+          <div className="flex justify-between"><span className="text-mute">matched</span><span className="num text-buy">{pct(pf?.matched_inventory_pct).toFixed(2)}%</span></div>
         </div>
       </div>
     </Panel>
