@@ -11,8 +11,14 @@ const KIND = { buy: 'text-buy', sell: 'text-sell', flatten: 'text-warn', blocked
 export function DecisionTrace() {
   useTick(500)
   const rows = buf.decisions.slice(0, 120)
+  const counts = buf.analytics?.decision_counts
   return (
-    <Panel title="Decision Trace" sub="flip log" right={<span className="text-[9.5px] text-buy">● LIVE</span>}>
+    <Panel title="Decision Trace" sub="flip log" right={
+      <span className="flex items-center gap-2 text-[9.5px] normal-case tracking-normal">
+        {counts && Object.entries(counts).map(([k, n]) => <span key={k} className={KIND[k.toLowerCase()] ?? 'text-mute'}>{k.toLowerCase()} {n}</span>)}
+        <span className="text-buy">● LIVE</span>
+      </span>
+    }>
       <div className="absolute inset-0 overflow-y-auto px-2 py-1 text-[10.5px] leading-[1.55]">
         {rows.map((d, i) => (
           <div key={`${d.ts}-${i}`} className="flex gap-2 whitespace-nowrap">

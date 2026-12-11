@@ -24,7 +24,8 @@ export function KalmanPanel() {
     const all = buf.points[sel] ?? []
     const pts = all.slice(-480)
     const inn = pts.map((p) => p.innovation)
-    const rho = acf(inn, 14)
+    const remote = buf.analytics?.kalman?.[sel]?.acf
+    const rho = remote?.length ? remote.slice(0, 20) : acf(inn, 20)
     const band = 1.96 / Math.sqrt(Math.max(inn.length, 1))
     const lab = (t: number) => fmtTime(t).slice(3)
     const ax = (i: number, extra = {}) => ({ type: 'time', gridIndex: i, ...axisCommon, splitLine: { show: false }, axisLabel: { ...axisCommon.axisLabel, formatter: lab }, ...extra })
@@ -33,7 +34,7 @@ export function KalmanPanel() {
     const option: EOption = {
       title: [
         title('OBSERVADO (microprice) · FAIR x̂ ± 2σ', '1%', '0%'), title('INOVAÇÕES PADRONIZADAS  y/√S', '51%', '0%'),
-        title('GANHO DE KALMAN  K', '1%', '52%'), title('ACF INOVAÇÕES · LAGS 1–14 · CHECK DE RUÍDO BRANCO', '51%', '52%'),
+        title('GANHO DE KALMAN  K', '1%', '52%'), title('ACF INOVAÇÕES · LAGS 1–20 · CHECK DE RUÍDO BRANCO', '51%', '52%'),
       ],
       grid: [
         { left: '6%', right: '52%', top: '9%', height: '36%' }, { left: '55%', right: '2%', top: '9%', height: '36%' },
@@ -57,7 +58,8 @@ export function KalmanPanel() {
     const out = inn.filter((x) => Math.abs(x) > 2).length
     const mean = inn.reduce((a, b) => a + b, 0) / (inn.length || 1)
     const lb = rho.filter((r) => Math.abs(r) > band).length
-    return { option, st: { last, out, mean, lb, n: inn.length } }
+    const ka = buf.analytics?.kalman?.[sel]
+    return { option, st: { last, out, mean, lb, n: inn.length, nl: rho.length, slope: ka?.slope_bps_s } }
   }, [v, sel])
   return (
     <Panel title="State-Space Estimator" sub={`kalman local-level · ${short(sel)}`} right={
@@ -66,7 +68,8 @@ export function KalmanPanel() {
         <span>σ <span className="text-info">{st.last ? fmtPx(st.last.fair_std) : '—'}</span></span>
         <span>μ inov <span className="text-ink">{st.mean.toFixed(3)}</span></span>
         <span>|y|&gt;2σ <span className={st.out / Math.max(st.n, 1) > 0.08 ? 'text-warn' : 'text-ink'}>{st.out}/{st.n}</span></span>
-        <span>ACF fora <span className={st.lb > 2 ? 'text-warn' : 'text-buy'}>{st.lb}/14</span></span>
+        {st.slope != null && <span>slope <span className="text-ink">{st.slope.toFixed(2)}bps/s</span></span>}
+        <span>ACF fora <span className={st.lb > 2 ? 'text-warn' : 'text-buy'}>{st.lb}/{st.nl}</span></span>
       </span>
     }>
       <EChart option={option} />

@@ -73,14 +73,27 @@ export interface PublicConfig {
 }
 export interface Hello { server: string; schema: string; mode: TradeMode; dry_run: boolean; symbols: string[]; config: PublicConfig }
 
-export type WsTopic = 'hello' | 'tick' | 'book' | 'trade' | 'kalman' | 'signal' | 'order' | 'fill' | 'portfolio' | 'risk' | 'trace' | 'heartbeat' | 'error'
+/** Tópico aditivo `analytics` (PR #3, engine/strategy/continuous.py::analytics). Campos opcionais. */
+export interface Analytics {
+  performance?: { trades?: number; fills?: number; pnl_total?: number; pnl_mean?: number; pnl_median?: number; win_rate_pct?: number
+    trades_per_hour?: number; avg_win?: number; avg_loss?: number; profit_factor?: number | null }
+  bowtie?: { points: { x: number; y: number; symbol: string; side: string }[]; bins: { x_mid: number; n: number; p10: number; p50: number; p90: number }[]; asymmetry: number | null }
+  kalman?: Record<string, { acf?: number[]; fair_forecast?: number; slope_bps_s?: number; fair_std_bps?: number; q_scale?: number; vwap?: number | null }>
+  fill_vwap?: { buy?: number | null; sell?: number | null }
+  fees_paid_usd?: number
+  daily_kill?: boolean
+  hedge?: { enabled: boolean; action: string; target_notional: number; betas: Record<string, number>; reason: string }
+  decision_counts?: Record<string, number>
+}
+
+export type WsTopic = 'analytics' | 'hello' | 'tick' | 'book' | 'trade' | 'kalman' | 'signal' | 'order' | 'fill' | 'portfolio' | 'risk' | 'trace' | 'heartbeat' | 'error'
 
 interface Env<T extends WsTopic, D> { v: string; topic: T; ts: number; symbol?: string | null; data: D }
 export type WsEnvelope =
   | Env<'hello', Hello> | Env<'tick', Tick> | Env<'book', OrderBookL2> | Env<'trade', Trade>
   | Env<'kalman', KalmanState> | Env<'signal', Signal> | Env<'order', Order> | Env<'fill', Fill>
   | Env<'portfolio', Portfolio> | Env<'risk', RiskState> | Env<'trace', DecisionTraceEntry>
-  | Env<'heartbeat', { seq: number }> | Env<'error', { code: string; message: string }>
+  | Env<'analytics', Analytics> | Env<'heartbeat', { seq: number }> | Env<'error', { code: string; message: string }>
 
 export function env<E extends WsEnvelope>(topic: E['topic'], data: E['data'], ts: number, symbol: string | null = null): E {
   return { v: SCHEMA_VERSION, topic, ts, symbol, data } as E

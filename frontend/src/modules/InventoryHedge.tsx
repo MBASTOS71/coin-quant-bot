@@ -33,7 +33,8 @@ export function InventoryHedge() {
     })
     return { grid: grids, xAxis, yAxis, series }
   }, [v, syms.length])
-  const hedge = buf.hello?.config.hedge_enabled ?? false
+  const hi = buf.analytics?.hedge
+  const hedge = hi?.enabled ?? buf.hello?.config.hedge_enabled ?? false
   return (
     <Panel title="Quant Metrics" sub="inventory & hedge · divergência book−modelo (bps)" right={<Badge tone={hedge ? 'info' : 'dim'}>HEDGE {hedge ? 'ON' : 'OFF'}</Badge>}>
       <div className="absolute inset-y-0 left-0 right-[150px]"><EChart option={option} /></div>
@@ -53,7 +54,10 @@ export function InventoryHedge() {
           )
         })}
         <div className="mt-auto rounded-[2px] border border-line bg-panel2 p-1.5 text-[9.5px] leading-snug text-mute">
-          Hedge {hedge ? <span className="text-info">ativo</span> : <span className="text-warn">desligado</span>} · spot 1×
+          Hedge {hedge ? <span className="text-info">{hi?.action ?? 'ativo'}</span> : <span className="text-warn">desligado</span>} · spot 1×
+          {hi && hedge && <div className="num text-ink">alvo {fmtUsd(hi.target_notional)}</div>}
+          {hi && Object.keys(hi.betas).length > 0 && <div className="num">β {Object.entries(hi.betas).map(([k, b]) => `${short(k)} ${b.toFixed(2)}`).join(' · ')}</div>}
+          {hi?.reason && <div className="truncate text-dim" title={hi.reason}>{hi.reason}</div>}
         </div>
       </div>
     </Panel>

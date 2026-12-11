@@ -53,13 +53,13 @@ percentual (20) são aceitos (`asPct`).
 | # | módulo | arquivo | tópicos |
 |---|--------|---------|---------|
 | 1 | Top bar + ticker (PAPER/LIVE, DRY_RUN, spot, matched inv, imbalance, UTC, kill switch) | `modules/TopBar.tsx` | hello, tick, portfolio, risk, fill |
-| 2 | Wallet / PnL + Payoff Bowtie | `modules/WalletPnL.tsx` | portfolio, fill |
+| 2 | Wallet / PnL + Payoff Bowtie | `modules/WalletPnL.tsx` | portfolio, analytics.bowtie/performance |
 | 3 | Model-Book Edge Oscillator + Ask Curve | `modules/EdgeOscillator.tsx`, `modules/AskCurve.tsx` | kalman, signal, tick, book, fill |
 | 4 | Fill Arrival heatmap | `modules/FillArrival.tsx` | fill |
 | 5 | Live Trades (BUY/SELL/SETTLED/HEDGED) | `modules/LiveTrades.tsx` | fill |
-| 6 | Quant Metrics · Inventory & Hedge | `modules/InventoryHedge.tsx` | kalman, portfolio |
-| 7 | State-Space Estimator (Kalman, inovações, ganho, ACF) | `modules/KalmanPanel.tsx` | kalman |
-| 8 | Decision Trace + Inventory Phase Portrait | `modules/DecisionTrace.tsx` | trace, order, error, portfolio |
+| 6 | Quant Metrics · Inventory & Hedge | `modules/InventoryHedge.tsx` | kalman, portfolio, analytics.hedge |
+| 7 | State-Space Estimator (Kalman, inovações, ganho, ACF) | `modules/KalmanPanel.tsx` | kalman, analytics.kalman (ACF; fallback local) |
+| 8 | Decision Trace + Inventory Phase Portrait | `modules/DecisionTrace.tsx` | trace, order, error, portfolio, analytics.decision_counts |
 | 9 | Neural Shell · Correlation Torus (3D, toggle) | `modules/Torus.tsx` | kalman, book |
 
 Clique num preço da top bar para trocar o ativo dos painéis 3 e 7.

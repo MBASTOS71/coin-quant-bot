@@ -6,7 +6,7 @@
  * Sem dependência de DOM: roda no navegador e no Node (mock/server.ts).
  */
 import {
-  env, type Action, type DecisionTraceEntry, type Fill, type Hello, type KalmanState, type OrderBookL2,
+  env, type Action, type Analytics, type DecisionTraceEntry, type Fill, type Hello, type KalmanState, type OrderBookL2,
   type Portfolio, type Position, type RiskState, type RuleCheck, type Signal, type Tick, type WsEnvelope,
 } from '../lib/schema'
 
@@ -44,7 +44,8 @@ interface SymState {
   dev: number // desvio de microestrutura (bps), AR(1)
   x: number; P: number; Q: number; R: number // Kalman local-level
   qty: number; avg: number; mark: number; realized: number
-  openedAt: number; lastTrade: number
+  openedAt: number; lastTrade: number; entryMid: number
+  innov: number[]
   pv: number; v: number // VWAP exponencial
 }
 
@@ -61,6 +62,9 @@ export class MockEngine {
   private hb = 0
   private t0 = 0
   private lastPf = 0
+  private closed: { symbol: string; x: number; y: number; pnl: number }[] = []
+  private counts: Record<string, number> = {}
+  private fees = 0
 
   constructor() {
     for (const [sym, cfg] of Object.entries(SYMS)) {
@@ -68,7 +72,7 @@ export class MockEngine {
       this.s[sym] = {
         cfg, value: p, dev: 0, x: p, P: (p * 1e-4) ** 2,
         Q: (p * cfg.vol * 1e-4) ** 2 * 0.25, R: (p * cfg.noise * 1e-4) ** 2,
-        qty: 0, avg: 0, mark: p, realized: 0, openedAt: 0, lastTrade: 0, pv: 0, v: 0,
+        qty: 0, avg: 0, mark: p, realized: 0, openedAt: 0, lastTrade: 0, entryMid: p, innov: [], pv: 0, v: 0,
       }
     }
   }
@@ -123,6 +127,7 @@ export class MockEngine {
       const innov = micro - xPrior
       st.x = xPrior + K * innov
       st.P = (1 - K) * pPrior
+      st.innov.push(innov / Math.sqrt(S)); if (st.innov.length > 400) st.innov.shift()
       const kal: KalmanState = { symbol: sym, ts: now, observed: micro, fair: st.x, variance: st.P, gain: K, innovation: innov, innovation_std: innov / Math.sqrt(S) }
 
       const w = c.depthQty * 0.01 * (1 + Math.random())
@@ -149,6 +154,7 @@ export class MockEngine {
       this.lastPf = now
       out.push(env('portfolio', pf, now))
       out.push(env('risk', this.risk(pf, now), now))
+      out.push(env('analytics', this.analytics(pf), now))
       out.push(env('heartbeat', { seq: this.hb++ }, now))
     }
     return out
@@ -182,7 +188,9 @@ export class MockEngine {
       st.avg = px * (1 + FEE_BPS * 1e-4)
       st.openedAt = now
       st.lastTrade = now
+      st.entryMid = (g.best_bid + g.best_ask) / 2
       this.boughtCost += notional
+      this.fees += fee
       const oid = this.oid()
       out.push(this.trace(now, sym, 'BUY', `${s} fair ${fmt(g.fair_price)} > ask ${fmt(g.best_ask)} edge +${g.edge_buy_bps.toFixed(1)}bps >= ${g.threshold_bps.toFixed(0)}bps · size ${notional.toFixed(2)} USDT (${((notional / equity) * 100).toFixed(1)}% eq)`, g, st, checks, oid))
       out.push(env('order', { id: oid, symbol: sym, ts: now, side: 'BUY', type: 'MARKET', qty, notional_usd: notional, status: 'FILLED', mode: 'PAPER', signal_ts: now, reason: 'edge' }, now, sym))
@@ -207,6 +215,10 @@ export class MockEngine {
         this.realized.push(pnl)
         this.soldCost += qty * st.avg
         st.realized += pnl
+        this.fees += fee
+        const mid = (g.best_bid + g.best_ask) / 2
+        this.closed.push({ symbol: sym, x: ((mid - st.entryMid) / st.entryMid) * 1e4, y: (pnl / (qty * st.avg)) * 1e4, pnl })
+        if (this.closed.length > 500) this.closed.shift()
         const hold = (now - st.openedAt) / 1000
         const why = stopped ? 'stop -60bps' : stale ? 'timeout 90s' : 'reversão ao fair'
         const oid = this.oid()
@@ -229,6 +241,7 @@ export class MockEngine {
   private oid() { return `P-${String(this.seq++).padStart(6, '0')}` }
 
   private trace(ts: number, symbol: string, action: Action, message: string, g: Signal, st: SymState, checks: RuleCheck[], order_id?: string): WsEnvelope {
+    this.counts[action] = (this.counts[action] ?? 0) + 1
     const d: DecisionTraceEntry = {
       id: `T-${ts}-${this.seq++}`, ts, symbol, action, message, fair_price: g.fair_price, best_bid: g.best_bid, best_ask: g.best_ask,
       edge_bps: action === 'SELL' || action === 'FLATTEN' ? g.edge_sell_bps : g.edge_buy_bps, threshold_bps: g.threshold_bps,
@@ -284,6 +297,44 @@ export class MockEngine {
       trades_count: r.length, win_rate: r.length ? (r.filter((x) => x > 0).length / r.length) * 100 : 0,
       avg_trade_pnl_usd: r.length ? realized / r.length : 0, median_trade_pnl_usd: sorted.length ? sorted[sorted.length >> 1] : 0,
       trades_per_hour: r.length / hrs,
+    }
+  }
+
+  /** Mesmo formato de engine/strategy/continuous.py::analytics (PR #3). */
+  private analytics(pf: Portfolio): Analytics {
+    const pts = this.closed.map((t) => ({ x: t.x, y: t.y, symbol: t.symbol, side: 'LONG' }))
+    const bins: NonNullable<Analytics['bowtie']>['bins'] = []
+    if (pts.length) {
+      const xs = pts.map((p) => p.x)
+      let lo = Math.min(...xs), hi = Math.max(...xs)
+      if (hi - lo < 1e-9) hi = lo + 1
+      const nb = 11, w = (hi - lo) / nb
+      for (let i = 0; i < nb; i++) {
+        const a = lo + i * w, b = a + w
+        const ys = pts.filter((p) => (p.x >= a && p.x < b) || (i === nb - 1 && p.x === hi)).map((p) => p.y).sort((m, n) => m - n)
+        if (!ys.length) continue
+        const q = (f: number) => ys[Math.min(ys.length - 1, Math.round(f * (ys.length - 1)))]
+        bins.push({ x_mid: (a + b) / 2, n: ys.length, p10: q(0.1), p50: q(0.5), p90: q(0.9) })
+      }
+    }
+    const mean = (a: number[]) => (a.length ? a.reduce((x, y) => x + y, 0) / a.length : 0)
+    const up = pts.filter((p) => p.x > 0).map((p) => p.y), dn = pts.filter((p) => p.x <= 0).map((p) => p.y)
+    const pnls = this.closed.map((t) => t.pnl)
+    const wins = pnls.filter((p) => p > 0), losses = pnls.filter((p) => p <= 0)
+    const kalman: NonNullable<Analytics['kalman']> = {}
+    for (const [sym, st] of Object.entries(this.s)) {
+      const z = st.innov, m = mean(z), d = z.map((v) => v - m), c0 = d.reduce((a, b) => a + b * b, 0) || 1
+      const acf = Array.from({ length: 20 }, (_, k) => { let sum = 0; for (let i = k + 1; i < d.length; i++) sum += d[i] * d[i - k - 1]; return sum / c0 })
+      kalman[sym] = { acf, fair_forecast: st.x, slope_bps_s: 0, fair_std_bps: (Math.sqrt(st.P) / st.x) * 1e4, q_scale: 1, vwap: st.v ? st.pv / st.v : null }
+    }
+    return {
+      performance: { trades: pnls.length, pnl_total: pnls.reduce((a, b) => a + b, 0), pnl_mean: pf.avg_trade_pnl_usd, pnl_median: pf.median_trade_pnl_usd,
+        win_rate_pct: pf.win_rate, trades_per_hour: pf.trades_per_hour, avg_win: mean(wins), avg_loss: mean(losses),
+        profit_factor: losses.length && losses.reduce((a, b) => a + b, 0) < 0 ? wins.reduce((a, b) => a + b, 0) / -losses.reduce((a, b) => a + b, 0) : null },
+      bowtie: { points: pts, bins, asymmetry: pts.length ? mean(up) + mean(dn) : null },
+      kalman, fees_paid_usd: this.fees, daily_kill: this.kill,
+      hedge: { enabled: false, action: 'DISABLED', target_notional: 0, betas: {}, reason: 'HEDGE_ENABLED=false (spot sem alavancagem)' },
+      decision_counts: { ...this.counts },
     }
   }
 

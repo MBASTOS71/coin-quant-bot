@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { create } from 'zustand'
 import type { Decision, FillView, Level, PhasePoint, Point } from './model'
-import type { Hello, KalmanState, OrderBookL2, Portfolio, RiskState, Signal, Tick, WsEnvelope } from './schema'
+import type { Analytics, Hello, KalmanState, OrderBookL2, Portfolio, RiskState, Signal, Tick, WsEnvelope } from './schema'
 
 /**
  * Buffers mutáveis fora do React (sem cópia a cada mensagem).
@@ -27,6 +27,7 @@ export const buf = {
   portfolio: null as Portfolio | null,
   risk: null as RiskState | null,
   hello: null as Hello | null,
+  analytics: null as Analytics | null,
   lastMsgAt: 0,
 }
 
@@ -120,6 +121,9 @@ export function apply(m: WsEnvelope) {
     }
     case 'risk':
       buf.risk = m.data
+      break
+    case 'analytics':
+      buf.analytics = m.data
       break
     case 'error':
       unshift(buf.decisions, { ts: m.ts, kind: 'error', level: 'risk', msg: `${m.data.code}: ${m.data.message}` }, MAX_DECISIONS)
