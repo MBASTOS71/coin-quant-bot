@@ -101,6 +101,20 @@ make setup && cp .env.example .env
 .venv/bin/uvicorn backend.app.main:app --port 8000
 ```
 
+Sem Docker e sem Redis (mais simples, inclusive no Windows): engine e API num processo só,
+com Redis em memória (fakeredis) e sem histórico do Timescale. Recusa iniciar se `DRY_RUN` não for `true`.
+
+```bash
+python -m venv .venv && .venv/bin/python -m pip install -r requirements-dev.txt   # Windows: .venv\Scripts\python
+cp .env.example .env
+.venv/bin/python -m scripts.run_local      # API em http://localhost:8000  (ou: make local)
+cd frontend && npm ci && npx vite          # dashboard em http://localhost:5173
+```
+
+Se o log mostrar `Binance WS erro` em loop, a rede provavelmente bloqueia a porta 9443:
+descomente `BINANCE_WS_URL=wss://data-stream.binance.vision` no `.env` (endpoint oficial só de
+dados de mercado, porta 443).
+
 ## Simulador
 
 `DATA_SOURCE` escolhe a fonte de mercado. Todas emitem os mesmos eventos

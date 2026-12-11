@@ -1,4 +1,4 @@
-.PHONY: setup env up down logs test sim history replay backtest
+.PHONY: setup env up down logs test sim history replay backtest local
 
 PY ?= python3
 VENV ?= .venv
@@ -32,3 +32,6 @@ replay: env       ## stack em replay histórico (10x)
 
 backtest:         ## backtest em segundos: 3 dias recentes, banca 100 USDT, taxa 0,10%
 	$(VENV)/bin/python -m engine.sim.backtest
+
+local:            ## sem Docker: engine + API num processo (fakeredis, só PAPER); dashboard: cd frontend && npx vite
+	$(VENV)/bin/python -m scripts.run_local
