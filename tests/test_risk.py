@@ -178,3 +178,17 @@ def test_risk_state_schema(risk, portfolio):
     st = risk.state(portfolio, NOON_MS)
     assert st.dry_run and st.mode.value == "PAPER" and not st.kill_switch
     assert st.max_daily_loss_pct == 0.03 and st.edge_cost_multiplier == 2.0
+
+
+def test_kill_switch_still_allows_reducing_sell(risk, book):
+    pf = Portfolio(cash=80.0, initial_capital=100.0)
+    pf.pos("BTC/USDT").qty = 0.0002
+    pf.pos("BTC/USDT").avg_cost = 100_000
+    pf.mark("BTC/USDT", 100_000)
+    risk.kill_switch.trip("manual")
+    assert not risk.check(buy(), book, pf, now=NOON_MS).approved
+    d = risk.check(WorkingOrder("BTC/USDT", Side.SELL), book, pf, now=NOON_MS)
+    assert d.approved and d.qty == pytest.approx(0.0002)
+    # sem posição, a venda continua barrada (sem short)
+    pf.pos("BTC/USDT").qty = 0
+    assert not risk.check(WorkingOrder("BTC/USDT", Side.SELL), book, pf, now=NOON_MS).approved

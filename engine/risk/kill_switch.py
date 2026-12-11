@@ -2,7 +2,9 @@
 
 O kill switch é *travado*: uma vez acionado (manual, Redis `coin:kill` ou
 perda diária), só volta com `resume(token)` usando KILL_RESUME_TOKEN.
-A virada do dia UTC NÃO o rearma sozinha.
+A virada do dia UTC NÃO o rearma sozinha. Enquanto acionado, bloqueia
+novas entradas e cancela ordens abertas; vendas que reduzem posição seguem
+liberadas para que fechar nunca fique preso.
 """
 from __future__ import annotations
 

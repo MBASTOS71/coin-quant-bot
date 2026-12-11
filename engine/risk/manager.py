@@ -1,7 +1,8 @@
 """RiskManager: ponto único de aprovação pré-trade.
 
 Ordem das verificações (a primeira que falhar rejeita):
-  1. kill_switch         kill switch global travado
+  1. kill_switch         kill switch global travado (bloqueia entradas; vendas
+                        que reduzem posição seguem liberadas)
   2. max_daily_loss_pct  perda do dia UTC (aciona o kill switch se >= limite)
   3. book                livro válido e par com filtros conhecidos
   4. max_open_orders     limite de ordens abertas
@@ -98,11 +99,13 @@ class RiskManager:
         fee_rate = fee_bps / 1e4
         flt = self.filters.get(order.symbol)
 
-        if not d.add("kill_switch", not self.kill_switch.tripped,
+        # Kill switch bloqueia ENTRADAS. Vendas só reduzem posição (spot, sem
+        # short), então continuam liberadas: fechar nunca fica preso.
+        if not d.add("kill_switch", not (is_entry and self.kill_switch.tripped),
                      self.kill_switch.reason):
             return d
         self.on_equity(portfolio.equity, now)
-        if not d.add("max_daily_loss_pct", not self.kill_switch.tripped,
+        if not d.add("max_daily_loss_pct", not (is_entry and self.kill_switch.tripped),
                      self.kill_switch.reason, value=-self.daily_pnl_pct,
                      limit=s.max_daily_loss_pct):
             return d
