@@ -48,6 +48,7 @@ Binance WS ──► engine (connectors → models → risk → execution → tr
 | `portfolio` | `Portfolio`                   | 1 Hz + após fill   | Wallet/PnL, Inventory & Hedge, Phase Portrait, TopBar |
 | `risk`      | `RiskState`                   | 1 Hz + mudança     | TopBar, alertas                 |
 | `trace`     | `DecisionTraceEntry`          | evento             | Decision Trace / Flip Log       |
+| `analytics` | `{ts, performance, bowtie, kalman{acf,…}, fill_vwap, hedge, decision_counts}` | 1 Hz | Payoff Bowtie, Kalman (ACF), Inventory & Hedge |
 | `heartbeat` | `{seq}`                       | 1 Hz               | indicador de conexão            |
 | `error`     | `{code, message}`             | evento             | alertas                         |
 
