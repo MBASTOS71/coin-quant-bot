@@ -165,7 +165,7 @@ class Signal(_Base):
     best_ask: float
     edge_buy_bps: float      # (fair - ask)/ask * 1e4
     edge_sell_bps: float     # (bid - fair)/bid * 1e4
-    cost_bps: float          # fee + slippage esperado (uma perna)
+    cost_bps: float          # custo round-trip: 2*fee_taker + slippage esperado (entrada+saída)
     threshold_bps: float     # EDGE_COST_MULTIPLIER * cost_bps
     vwap: Optional[float] = None
     inventory_skew_bps: float = 0.0

@@ -38,6 +38,9 @@ class Bus:
 
     async def publish(self, topic: str, data: BaseModel | dict,
                       symbol: Optional[str] = None) -> None:
+        if symbol is None:
+            symbol = getattr(data, "symbol", None) if isinstance(data, BaseModel) \
+                else data.get("symbol")
         msg = envelope(topic, data, symbol)
         pipe = self.r.pipeline()
         pipe.publish(CHANNEL_PREFIX + topic, msg)
