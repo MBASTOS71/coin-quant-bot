@@ -25,6 +25,8 @@ class Settings(BaseSettings):
     )
     data_source: str = "live"             # live | replay | synthetic
     replay_path: str = "data/replay"
+    state_path: str = ""                  # salva/restaura a simulação PAPER (vazio = desligado)
+    state_save_s: float = 60.0
     replay_speed: float = 10.0            # 1.0 = tempo real; 0 = máximo
 
     # ---- Capital / risco --------------------------------------------------

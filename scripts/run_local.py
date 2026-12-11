@@ -37,6 +37,9 @@ def _load_dotenv(path: str = ".env") -> None:
 
 
 _load_dotenv()
+# simulação longa: salva a cada minuto e retoma de onde parou após reiniciar o PC
+if not os.environ.get("STATE_PATH"):
+    os.environ["STATE_PATH"] = "data/state/paper_state.pkl"
 
 _SERVER = fakeredis.FakeServer()
 

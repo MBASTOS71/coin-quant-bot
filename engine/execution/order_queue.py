@@ -52,7 +52,11 @@ class OrderQueue:
         self._last_any = 0
         self._last_sym: dict[str, int] = {}
         self._kill_seen = False
-        prev = broker.on_fill
+        self.wire_broker()
+
+    def wire_broker(self) -> None:
+        """Encadeia o callback de fill do broker (refeito ao restaurar estado salvo)."""
+        prev = self.broker.on_fill
 
         def _on_fill(f: Fill, o: WorkingOrder) -> None:
             if prev:
@@ -62,7 +66,7 @@ class OrderQueue:
             self.risk.on_equity(self.broker.portfolio.equity, f.ts)
             self.check_kill_switch()
 
-        broker.on_fill = _on_fill
+        self.broker.on_fill = _on_fill
 
     # --------------------------------------------------------------- eventos
     def _emit(self, topic: str, model: BaseModel) -> None:

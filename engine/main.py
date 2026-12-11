@@ -60,6 +60,20 @@ async def heartbeat(bus: Bus) -> None:
         await asyncio.sleep(1)
 
 
+def _save_now(pipeline, settings: Settings) -> None:
+    from engine.persistence import save_state
+    try:
+        save_state(pipeline, settings.state_path)
+    except Exception:
+        log.exception("falha ao salvar estado em %s", settings.state_path)
+
+
+async def _autosave(pipeline, settings: Settings) -> None:
+    while True:
+        await asyncio.sleep(settings.state_save_s)
+        _save_now(pipeline, settings)
+
+
 async def run(settings: Settings) -> None:
     log.info("engine: modo=%s dry_run=%s fonte=%s símbolos=%s",
              settings.mode, settings.dry_run, settings.data_source, settings.symbols)
@@ -69,7 +83,15 @@ async def run(settings: Settings) -> None:
     bus = Bus(r)
     rates = dict(DEFAULT_RATES, tick=settings.ws_max_hz)
     throttle = Throttle(rates)
-    pipeline = load_pipeline(settings, bus)
+    pipeline = None
+    if settings.state_path:
+        from engine.persistence import load_state
+        pipeline = load_state(settings.state_path, settings, bus)
+    if pipeline is None:
+        pipeline = load_pipeline(settings, bus)
+    saver = None
+    if settings.state_path and pipeline is not None:
+        saver = asyncio.create_task(_autosave(pipeline, settings))
     source = build_source(settings)
     hb = asyncio.create_task(heartbeat(bus))
     try:
@@ -81,6 +103,9 @@ async def run(settings: Settings) -> None:
                 await bus.publish(ev.topic, ev.data, ev.symbol)
     finally:
         hb.cancel()
+        if saver is not None:
+            saver.cancel()
+            _save_now(pipeline, settings)
         await source.close()
         await r.aclose()
 

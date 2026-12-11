@@ -12,3 +12,4 @@ data/*.parquet
 data/*.csv.gz
 *.log
 .DS_Store
+data/state/

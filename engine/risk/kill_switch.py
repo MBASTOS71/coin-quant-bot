@@ -26,6 +26,16 @@ class KillSwitch:
     tripped_at: int | None = None
     _lock: threading.Lock = field(default_factory=threading.Lock, repr=False)
 
+    # o estado (acionado ou não) é salvo em disco; o lock é recriado ao restaurar
+    def __getstate__(self) -> dict:
+        d = dict(self.__dict__)
+        d.pop("_lock", None)
+        return d
+
+    def __setstate__(self, d: dict) -> None:
+        self.__dict__.update(d)
+        self._lock = threading.Lock()
+
     def trip(self, reason: str) -> bool:
         """Aciona. Retorna True se este chamado foi o que acionou."""
         with self._lock:

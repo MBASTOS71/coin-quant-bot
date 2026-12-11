@@ -111,6 +111,11 @@ cp .env.example .env
 cd frontend && npm ci && npx vite          # dashboard em http://localhost:5173
 ```
 
+No Windows, `scripts\iniciar_simulacao.bat` (duplo clique) liga o motor, o dashboard e abre o navegador.
+A simulação salva o estado a cada minuto em `data/state/paper_state.pkl` (`STATE_PATH`) e, ao religar,
+retoma saldo, posições, trades e Decision Trace. Após uma pausa de mais de 5 min os modelos (Kalman,
+VWAP) reiniciam e reaquecem; a contabilidade é mantida. Para começar do zero, apague esse arquivo.
+
 Se o log mostrar `Binance WS erro` em loop, a rede provavelmente bloqueia a porta 9443:
 descomente `BINANCE_WS_URL=wss://data-stream.binance.vision` no `.env` (endpoint oficial só de
 dados de mercado, porta 443).
