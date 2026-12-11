@@ -98,3 +98,39 @@ def test_pipeline_runs_with_stock_book():
                      bids=[PriceLevel(price=199.9, qty=200)], asks=[PriceLevel(price=200.1, qty=200)])
     asyncio.run(p.on_event(MarketEvent("book", ob)))
     assert p.books["AAPL/USD"].mid == pytest.approx(200.0)
+
+
+def test_kraken_fx_book_trade_and_inversion():
+    from engine.connectors.kraken_fx import KrakenFxSource, kraken_pair
+
+    assert kraken_pair("CAD/USD") == ("USD/CAD", True) and kraken_pair("EUR/USD") == ("EUR/USD", False)
+    assert market_of("kraken_fx") == "kraken_fx" and market_of("cambio") == "kraken_fx"
+    src = KrakenFxSource(["EUR/USD", "CAD/USD"])
+    ts = "2026-12-11T21:00:00.000000Z"
+    evs = src.handle({"channel": "book", "type": "snapshot", "data": [
+        {"symbol": "USD/CAD", "bids": [{"price": 1.4, "qty": 100}], "asks": [{"price": 1.5, "qty": 200}],
+         "timestamp": ts}]})
+    b = evs[0].data
+    assert b.symbol == "CAD/USD"
+    assert b.best_bid == pytest.approx(1 / 1.5) and b.best_ask == pytest.approx(1 / 1.4)
+    assert b.bids[0].qty == pytest.approx(300)  # 200 USD * 1.5 = 300 CAD
+    src.handle({"channel": "book", "type": "snapshot", "data": [
+        {"symbol": "EUR/USD", "bids": [{"price": 1.07, "qty": 5}], "asks": [{"price": 1.08, "qty": 5}],
+         "timestamp": ts}]})
+    up = src.handle({"channel": "book", "type": "update", "data": [
+        {"symbol": "EUR/USD", "bids": [{"price": 1.075, "qty": 2}], "asks": [{"price": 1.08, "qty": 0},
+                                                                          {"price": 1.079, "qty": 1}],
+         "timestamp": ts}]})[0].data
+    assert up.best_bid == 1.075 and up.best_ask == 1.079
+    tr = src.handle({"channel": "trade", "type": "update", "data": [
+        {"symbol": "USD/CAD", "side": "buy", "price": 1.4, "qty": 10, "trade_id": 1, "timestamp": ts}]})[0].data
+    assert tr.symbol == "CAD/USD" and tr.price == pytest.approx(1 / 1.4) and tr.side.value == "SELL"
+    assert src.handle({"channel": "heartbeat"}) == []
+
+
+def test_gold_alias_and_fraction():
+    from engine.connectors.kraken_fx import kraken_pair
+    from engine.markets import fx_filters
+
+    assert kraken_pair("XAU/USD") == ("PAXG/USD", False)
+    assert fx_filters(["XAU/USD"])["XAU/USD"].round_qty(0.005432) == 0.0054

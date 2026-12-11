@@ -35,6 +35,8 @@ def yahoo_ticker(symbol: str, market: str) -> tuple[str, bool]:
     """(ticker do Yahoo, inverter?)."""
     if market == "acoes":
         return base_of(symbol).replace(".", "-"), False
+    if base_of(symbol) == "XAU":
+        return "GC=F", False  # ouro: futuro COMEX (segue o ouro à vista de perto)
     inst, inverted = oanda_instrument(symbol)
     a, b = inst.split("_")
     return (f"{b}=X" if a == "USD" else f"{a}{b}=X"), inverted

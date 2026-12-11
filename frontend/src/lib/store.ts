@@ -11,6 +11,19 @@ import type { Analytics, Hello, KalmanState, OrderBookL2, Portfolio, RiskState, 
  */
 export const MAX_POINTS = 2400
 export const MAX_FILLS = 400
+const MAX_PULSES = 60
+/** Uma ação do robô: compra, venda ou sinal rejeitado pelo risco. */
+export interface Pulse { symbol: string; kind: 'buy' | 'sell' | 'reject'; usd: number; edge: number; at: number }
+const lastReject: Record<string, number> = {}
+function pulse(p: Omit<Pulse, 'at'>) {
+  if (p.kind === 'reject') { // no máx. 1 linha cinza por ativo a cada 3 s
+    const now = performance.now()
+    if (now - (lastReject[p.symbol] ?? -1e9) < 3000) return
+    lastReject[p.symbol] = now
+  }
+  buf.pulses.push({ ...p, at: performance.now() })
+  if (buf.pulses.length > MAX_PULSES) buf.pulses.splice(0, buf.pulses.length - MAX_PULSES)
+}
 export const MAX_DECISIONS = 300
 export const MAX_PHASE = 600
 
@@ -29,6 +42,8 @@ export const buf = {
   hello: null as Hello | null,
   analytics: null as Analytics | null,
   lastMsgAt: 0,
+  /** fila de ações para o Neural Shell desenhar (consumida pela cena 3D) */
+  pulses: [] as Pulse[],
 }
 
 function push<T>(arr: T[], x: T, max: number) {
@@ -97,7 +112,9 @@ export function apply(m: WsEnvelope) {
     case 'fill': {
       const f = m.data
       const kind = f.kind ?? f.side
-      unshift(buf.fills, { ...f, kind, edge_bps: f.side === 'BUY' ? (buf.signal[f.symbol]?.edge_buy_bps ?? 0) : (buf.signal[f.symbol]?.edge_sell_bps ?? 0) }, MAX_FILLS)
+      const edge_bps = f.side === 'BUY' ? (buf.signal[f.symbol]?.edge_buy_bps ?? 0) : (buf.signal[f.symbol]?.edge_sell_bps ?? 0)
+      unshift(buf.fills, { ...f, kind, edge_bps }, MAX_FILLS)
+      if (kind === 'BUY' || kind === 'SELL') pulse({ symbol: f.symbol, kind: kind === 'BUY' ? 'buy' : 'sell', usd: f.notional_usd, edge: edge_bps })
       break
     }
     case 'order': {
@@ -110,6 +127,7 @@ export function apply(m: WsEnvelope) {
     case 'trace': {
       const t = m.data
       const failed = (t.checks ?? []).filter((c) => !c.passed).map((c) => c.rule)
+      if (t.action === 'BLOCKED') pulse({ symbol: t.symbol, kind: 'reject', usd: 0, edge: t.edge_bps ?? 0 })
       unshift(buf.decisions, {
         ts: t.ts, symbol: t.symbol, kind: t.action.toLowerCase(), level: ACTION_LEVEL[t.action] ?? 'info',
         msg: failed.length ? `${t.message} [x ${failed.join(', ')}]` : t.message,
@@ -164,7 +182,7 @@ export const useUI = create<UIState>((set) => ({
   source: 'none',
   url: '',
   selected: 'BTC/USDT',
-  torus: false,
+  torus: true, // Neural Shell ligado por padrão (o usuário pode desligar)
   bump: () => set((s) => ({ version: s.version + 1 })),
   setConn: (connected, source, url) => set({ connected, source, url }),
   select: (selected) => set({ selected }),

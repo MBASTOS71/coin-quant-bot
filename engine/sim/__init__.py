@@ -14,6 +14,9 @@ def build_source(settings) -> MarketSource:
             from engine.connectors.alpaca_ws import AlpacaSource
             return AlpacaSource(syms, settings.alpaca_api_key, settings.alpaca_api_secret,
                                 settings.alpaca_feed)
+        if market == "kraken_fx":
+            from engine.connectors.kraken_fx import KrakenFxSource
+            return KrakenFxSource(syms)
         if market == "oanda":
             from engine.connectors.oanda_stream import OandaSource
             return OandaSource(syms, settings.oanda_api_token, settings.oanda_account_id,
