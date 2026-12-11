@@ -17,6 +17,7 @@ Banca simulada: **100 USDT**, giro 24/7 com *compounding*, hedge desligado.
 1. [Arquitetura](#arquitetura)
 2. [Como rodar](#como-rodar)
 3. [Simulador (live, replay, sintético)](#simulador)
+   - [Backtest em segundos](#backtest-em-segundos)
 4. [Variáveis de ambiente](#variáveis-de-ambiente)
 5. [Fórmulas dos indicadores](#fórmulas-dos-indicadores)
 6. [Checklist de segurança antes de capital real](#checklist-de-segurança-antes-de-capital-real)
@@ -129,6 +130,39 @@ arquivos são normalizados para `data/replay/<PAR>/aggTrades-AAAA-MM-DD.csv.gz`
 ativo, `engine/sim/book_synth.py`). Serve para exercitar o pipeline e o
 dashboard, não para medir edge de microestrutura. Para isso use `live`.
 Com só klines, cada candle vira 4 trades (alta: O→L→H→C; baixa: O→H→L→C).
+
+### Backtest em segundos
+
+Um comando baixa dados recentes da Binance (sem chave), roda a estratégia completa
+(Kalman → Edge → travas de risco → execução taker) sobre a banca de 100 USDT,
+descontando 0,10% de taxa em cada perna, e imprime o relatório:
+
+```bash
+python -m engine.sim.backtest                         # últimos 3 dias, candles 1m, 4 pares (~5-10 s)
+python -m engine.sim.backtest --days 1 --interval 1s  # mais resolução (~10 s)
+python -m engine.sim.backtest --days 7 --symbols SOL/USDT,SUI/USDT
+python -m engine.sim.backtest --fee-bps 7.5           # simulando desconto com BNB
+python -m engine.sim.backtest --json --equity-csv equity.csv
+make backtest
+```
+
+O relatório traz: período, equity final e retorno, PnL líquido (realizado e aberto),
+**taxas pagas** e PnL bruto antes das taxas, max drawdown, se o kill switch diário
+disparou, trades fechados, win rate, média/mediana por trade, profit factor,
+trades/hora, PnL por par, posições abertas, contagem de decisões, as últimas linhas
+do Decision Trace e um buy & hold de referência.
+
+Como a ordem é executada: o sinal gerado num livro é preenchido no livro seguinte do
+mesmo par (1 update de latência), varrendo os níveis; compra com slippage acima de
+`MAX_SLIPPAGE_BPS` é rejeitada. Os limites vêm do `.env` (20%/posição, 3%/dia,
+edge ≥ 2× custos, min notional 10 USDT, compounding).
+
+**Leia o resultado com cuidado:** os preços, a volatilidade e as taxas são reais, mas o
+livro L2 é sintetizado (spread típico do ativo, profundidade simétrica). O backtest
+valida estratégia e travas de risco; não prova que o edge existe. Isso só o paper
+trading ao vivo mostra.
+
+Depende do motor quant (`engine/strategy`, `engine/models`, `engine/backtest`).
 
 ## Variáveis de ambiente
 

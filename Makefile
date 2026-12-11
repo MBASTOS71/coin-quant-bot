@@ -1,4 +1,4 @@
-.PHONY: setup env up down logs test sim history replay
+.PHONY: setup env up down logs test sim history replay backtest
 
 PY ?= python3
 VENV ?= .venv
@@ -29,3 +29,6 @@ history:          ## baixa 1 dia de aggTrades públicos (Binance) p/ data/replay
 
 replay: env       ## stack em replay histórico (10x)
 	DATA_SOURCE=replay REPLAY_SPEED=10 docker compose up --build -d
+
+backtest:         ## backtest em segundos: 3 dias recentes, banca 100 USDT, taxa 0,10%
+	$(VENV)/bin/python -m engine.sim.backtest
