@@ -3,7 +3,7 @@ import pytest
 from engine.config import Settings
 from engine.execution.portfolio import Portfolio
 from engine.execution.types import WorkingOrder
-from engine.risk.edge_gate import check_edge
+from engine.risk.edge_gate import check_edge, round_trip_cost_bps
 from engine.risk.kill_switch import DailyLossTracker, KillSwitch
 from engine.risk.manager import RiskManager
 from engine.risk.session_filter import SessionFilter
@@ -25,16 +25,20 @@ def rules(dec):
 
 
 # ---------------------------------------------------------------- edge gate
-def test_edge_gate_requires_2x_fee_plus_slippage():
-    assert check_edge(24.0, fee_bps=10, slippage_bps=2, multiple=2).passed
-    e = check_edge(23.9, fee_bps=10, slippage_bps=2, multiple=2)
-    assert not e.passed and e.cost_bps == 12 and e.required_bps == 24
+def test_edge_gate_requires_2x_round_trip_cost():
+    cost = round_trip_cost_bps(10, 10, 2, 2)
+    assert cost == 24
+    assert check_edge(48.0, cost, multiple=2).passed
+    e = check_edge(47.9, cost, multiple=2)
+    assert not e.passed and e.required_bps == 48
 
 
 def test_risk_rejects_low_edge(risk, book, portfolio):
-    d = risk.check(buy(edge=15), book, portfolio, now=NOON_MS)
+    d = risk.check(buy(edge=39), book, portfolio, now=NOON_MS)
     assert not d.approved and rules(d)["edge>=2x_cost"] is False
-    assert d.threshold_bps == pytest.approx(20, abs=0.1)
+    # 2 x (10 bps entrada + 10 bps saída + slippage ~0)
+    assert d.cost_bps == pytest.approx(20, abs=0.1)
+    assert d.threshold_bps == pytest.approx(40, abs=0.1)
 
 
 def test_risk_approves_and_sizes_20pct(risk, book, portfolio):

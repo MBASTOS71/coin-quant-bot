@@ -11,7 +11,8 @@ Ordem das verificações (a primeira que falhar rejeita):
   8. min_notional        valor mínimo de ordem (10 USDT)
   9. liquidity           livro tem profundidade para a quantidade
  10. max_slippage_bps    slippage estimado <= máximo (ordens a mercado)
- 11. edge>=Nx_cost       edge >= N x (taxa + slippage) (só para entradas)
+ 11. edge>=Nx_cost       edge >= N x custo round-trip (só para entradas):
+                        taxa entrada + taxa saída (taker) + slippage entrada + saída
 
 Cada verificação vira um `RuleCheck` do contrato, para o Decision Trace.
 """
@@ -26,7 +27,7 @@ from engine.execution.portfolio import Portfolio
 from engine.execution.types import WorkingOrder, now_ms
 from engine.schemas import OrderType, RiskState, RuleCheck, Side, TradeMode
 
-from .edge_gate import check_edge
+from .edge_gate import check_edge, round_trip_cost_bps
 from .kill_switch import DailyLossTracker, KillSwitch
 from .session_filter import SessionFilter
 from .sizing import min_notional, size_buy
@@ -44,6 +45,7 @@ class RiskDecision:
     checks: list[RuleCheck] = field(default_factory=list)
     slippage_bps: float = 0.0
     threshold_bps: float | None = None
+    cost_bps: float | None = None
 
     def add(self, rule: str, ok: bool, detail: str = "",
             value: float | None = None, limit: float | None = None) -> bool:
@@ -92,7 +94,7 @@ class RiskManager:
     def _check(self, order, book, portfolio, open_orders, now, s, d) -> RiskDecision:
         is_entry = order.side == Side.BUY          # spot: só compra abre posição
         aggressive = order.type == OrderType.MARKET
-        fee_bps = self.fee_bps(is_maker=not aggressive)
+        fee_bps = self.fee_bps(is_maker=not aggressive)  # taxa de entrada
         fee_rate = fee_bps / 1e4
         flt = self.filters.get(order.symbol)
 
@@ -158,8 +160,12 @@ class RiskManager:
                 return d
 
         if is_entry:
-            e = check_edge(order.expected_edge_bps, fee_bps, d.slippage_bps,
-                           s.edge_cost_multiplier)
+            # saída estimada como taker varrendo o lado oposto com a mesma qty
+            exit_est = estimate_sweep(book, Side.SELL, qty)
+            exit_slip = exit_est.slippage_bps if exit_est else s.max_slippage_bps
+            cost = round_trip_cost_bps(fee_bps, s.taker_fee_bps, d.slippage_bps, exit_slip)
+            d.cost_bps = cost
+            e = check_edge(order.expected_edge_bps, cost, s.edge_cost_multiplier)
             d.threshold_bps = e.required_bps
             if not d.add(f"edge>={s.edge_cost_multiplier:g}x_cost", e.passed,
                          f"edge {e.edge_bps:.1f} bps < exigido {e.required_bps:.1f} bps "

@@ -203,3 +203,83 @@ class BinanceSpotWS:
                 await asyncio.wait_for(self._stop.wait(), timeout=delay)
             except asyncio.TimeoutError:
                 pass
+
+
+# --------------------------------------------------------------------------- #
+# Adaptador MarketSource (engine/sim/source.py) usado por build_source("live")
+# --------------------------------------------------------------------------- #
+try:
+    from engine.sim.source import MarketEvent as _SourceEvent
+except ImportError:  # engine/sim ainda não presente: estrutura compatível
+    from dataclasses import dataclass as _dc
+
+    @_dc(slots=True)
+    class _SourceEvent:  # type: ignore[no-redef]
+        topic: str
+        data: MarketEvent
+
+        @property
+        def symbol(self) -> str:
+            return self.data.symbol
+
+        @property
+        def ts(self) -> int:
+            return self.data.ts
+
+
+_TOPIC = {OrderBookL2: "book", Trade: "trade", Tick: "tick"}
+
+
+class BinanceSource:
+    """Fonte live: `async for ev in BinanceSource(syms).stream()`.
+
+    Eventos `MarketEvent(topic in {"book","trade","tick"}, data=schema)`.
+    Fila limitada: se o consumidor atrasar, descarta o evento de livro/tick
+    mais antigo (trades nunca são descartados).
+    """
+
+    name = "binance-live"
+
+    def __init__(self, symbols: list[str], max_queue: int = 10_000, **ws_kwargs) -> None:
+        self.ws = BinanceSpotWS(symbols, on_event=self._push, **ws_kwargs)
+        self._q: asyncio.Queue = asyncio.Queue(maxsize=max_queue)
+        self._task: asyncio.Task | None = None
+        self.dropped = 0
+
+    @property
+    def books(self) -> dict[str, OrderBook]:
+        return self.ws.books
+
+    def _push(self, ev: MarketEvent) -> None:
+        item = _SourceEvent(_TOPIC[type(ev)], ev)
+        if self._q.full():
+            if item.topic != "trade":
+                self.dropped += 1
+                return
+            try:
+                self._q.get_nowait()
+                self.dropped += 1
+            except asyncio.QueueEmpty:
+                pass
+        self._q.put_nowait(item)
+
+    async def stream(self):
+        if self._task is None:
+            self._task = asyncio.create_task(self.ws.run())
+        while True:
+            get = asyncio.create_task(self._q.get())
+            done, _ = await asyncio.wait({get, self._task},
+                                         return_when=asyncio.FIRST_COMPLETED)
+            if get in done:
+                yield get.result()
+                continue
+            get.cancel()
+            return  # conexão encerrada (close())
+
+    async def close(self) -> None:
+        self.ws.stop()
+        if self._task is not None:
+            try:
+                await asyncio.wait_for(self._task, 5)
+            except (asyncio.TimeoutError, asyncio.CancelledError):
+                self._task.cancel()

@@ -1,8 +1,9 @@
 """Trava de custo: só abre posição se edge >= EDGE_COST_MULTIPLIER x custo.
 
-Custo (uma perna, igual a `Signal.cost_bps` do contrato) = taxa + slippage
-estimado, em bps. Com multiplicador 2x, o edge cobre a ida e a volta.
-Ex.: taker 10 bps + slippage 2 bps => custo 12 bps => edge exigido 24 bps.
+Custo round-trip (igual a `Signal.cost_bps` do contrato):
+    taxa de entrada + taxa de saída + slippage de entrada + slippage de saída
+A saída é sempre tratada como taker (pior caso). Ex. com taker 10 bps e
+2 bps de slippage em cada ponta: custo 24 bps => edge exigido 48 bps (2x).
 """
 from __future__ import annotations
 
@@ -17,8 +18,13 @@ class EdgeCheck:
     required_bps: float
 
 
-def check_edge(edge_bps: float, fee_bps: float, slippage_bps: float,
-               multiple: float = 2.0) -> EdgeCheck:
-    cost = fee_bps + max(slippage_bps, 0.0)
-    required = multiple * cost
-    return EdgeCheck(edge_bps >= required, edge_bps, cost, required)
+def round_trip_cost_bps(entry_fee_bps: float, exit_fee_bps: float,
+                        entry_slippage_bps: float = 0.0,
+                        exit_slippage_bps: float = 0.0) -> float:
+    return (entry_fee_bps + exit_fee_bps
+            + max(entry_slippage_bps, 0.0) + max(exit_slippage_bps, 0.0))
+
+
+def check_edge(edge_bps: float, cost_bps: float, multiple: float = 2.0) -> EdgeCheck:
+    required = multiple * cost_bps
+    return EdgeCheck(edge_bps >= required, edge_bps, cost_bps, required)
