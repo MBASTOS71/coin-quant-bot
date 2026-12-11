@@ -9,10 +9,12 @@ export const MONO = '"JetBrains Mono", "IBM Plex Mono", ui-monospace, Menlo, Con
 
 export const fmtUsd = (x: number, d = 2) => `${x < 0 ? '-' : ''}$${Math.abs(x).toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d })}`
 export const fmtSigned = (x: number, d = 2) => `${x >= 0 ? '+' : '-'}$${Math.abs(x).toFixed(d)}`
-export const fmtPx = (x: number) => x >= 1000 ? x.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : x >= 10 ? x.toFixed(2) : x >= 1 ? x.toFixed(4) : x.toFixed(5)
+export const fmtPx = (x: number) => x >= 1000 ? x.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : x >= 10 ? x.toFixed(2) : x >= 1 ? x.toFixed(4) : x >= 0.1 ? x.toFixed(5) : x.toPrecision(5)
 export const fmtPct = (x: number, d = 2) => `${x.toFixed(d)}%`
 export const fmtTime = (ts: number) => new Date(ts).toISOString().slice(11, 19)
 export const short = (s: string) => s.split('/')[0]
+/** Moeda de cotação da banca: USDT na cripto, USD em ações/câmbio. */
+export const quoteOf = (syms?: string[]) => syms?.[0]?.split('/')[1] ?? 'USDT'
 export function median(a: number[]) {
   if (!a.length) return 0
   const s = [...a].sort((x, y) => x - y)

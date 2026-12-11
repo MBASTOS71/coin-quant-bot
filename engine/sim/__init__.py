@@ -1,4 +1,4 @@
-"""Fontes de mercado: live (Binance WS), replay (histórico) e synthetic."""
+"""Fontes de mercado: live (Binance WS, Alpaca ou OANDA conforme EXCHANGE), replay (histórico) e synthetic."""
 from __future__ import annotations
 
 from engine.sim.source import MarketEvent, MarketSource
@@ -8,6 +8,16 @@ def build_source(settings) -> MarketSource:
     kind = settings.data_source.lower()
     syms = settings.symbols
     if kind == "live":
+        from engine.markets import market_of
+        market = market_of(getattr(settings, "exchange", "binance"))
+        if market == "alpaca":
+            from engine.connectors.alpaca_ws import AlpacaSource
+            return AlpacaSource(syms, settings.alpaca_api_key, settings.alpaca_api_secret,
+                                settings.alpaca_feed)
+        if market == "oanda":
+            from engine.connectors.oanda_stream import OandaSource
+            return OandaSource(syms, settings.oanda_api_token, settings.oanda_account_id,
+                               settings.oanda_env)
         try:  # conector oficial da frente de conectores, se existir
             from engine.connectors.binance_ws import BinanceSource  # type: ignore
             return BinanceSource(syms)

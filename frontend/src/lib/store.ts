@@ -64,6 +64,10 @@ export function apply(m: WsEnvelope) {
   switch (m.topic) {
     case 'hello':
       buf.hello = m.data
+      { // outra instância (ações/câmbio): seleciona o 1º ativo se o atual não existir
+        const syms = m.data.symbols ?? []
+        if (syms.length && !syms.includes(useUI.getState().selected)) useUI.getState().select(syms[0])
+      }
       for (const s of m.data.symbols) buf.points[s] ??= []
       break
     case 'tick': {

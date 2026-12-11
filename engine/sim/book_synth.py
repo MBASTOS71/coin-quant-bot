@@ -39,6 +39,11 @@ PROFILE = {
 }
 DEFAULT_PROFILE = (3.0, 10_000.0)
 
+# ações EUA e câmbio (engine/markets.py)
+from engine.markets import SPREAD_PROFILES as _MKT  # noqa: E402
+
+PROFILE.update(_MKT)
+
 
 class BookSynth:
     def __init__(self, levels: int = 20, seed: int | None = 7, noise: bool = True):

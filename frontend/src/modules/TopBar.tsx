@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { Badge } from '../components/Panel'
 import { setKillSwitch } from '../lib/ws'
 import { buf, useTick, useUI } from '../lib/store'
-import { pct, fmtPct, fmtPx, fmtUsd, short } from '../lib/theme'
+import { pct, fmtPct, fmtPx, fmtUsd, quoteOf, short } from '../lib/theme'
 
 function Clock() {
   const [t, setT] = useState(() => new Date())
@@ -119,9 +119,9 @@ export function Ticker() {
     `MÁX ${pct(c.max_position_pct).toFixed(0)}% DO CAPITAL POR POSIÇÃO`,
     `KILL SWITCH PERDA DIÁRIA ${pct(c.max_daily_loss_pct).toFixed(1)}%`,
     `SLIPPAGE MÁX ${c.max_slippage_bps ?? 10}bps`,
-    `MIN NOTIONAL ${c.min_notional_usd ?? 10} USDT`,
+    `MIN NOTIONAL ${c.min_notional_usd ?? 10} ${quoteOf(h.symbols)}`,
     `HEDGE ${c.hedge_enabled ? 'LIGADO' : 'DESLIGADO'}`,
-    `COMPOUNDING ${c.compounding === false ? 'OFF' : 'ON'} · BANCA ${c.paper_starting_capital ?? 100} USDT`,
+    `COMPOUNDING ${c.compounding === false ? 'OFF' : 'ON'} · BANCA ${c.paper_starting_capital ?? 100} ${quoteOf(h.symbols)}`,
     `FILTRO DE SESSÃO ${c.session_filter_enabled ? `ON ${c.session_hours_utc}` : 'OFF (24/7)'}`,
   ] : ['AGUARDANDO HELLO DO SERVIDOR']
   const fills = buf.fills.filter((f) => f.kind !== 'SETTLED').slice(0, 10).map((f) =>

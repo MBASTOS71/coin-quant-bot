@@ -1,6 +1,7 @@
 """Configuração central lida do ambiente (.env). Sem segredos em código."""
 from __future__ import annotations
 
+import os
 from functools import lru_cache
 from typing import Annotated
 
@@ -9,7 +10,8 @@ from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
 
 class Settings(BaseSettings):
-    model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+    # ENV_FILE permite rodar outra instância (ex.: .env.acoes, .env.cambio) ao lado da cripto
+    model_config = SettingsConfigDict(env_file=os.environ.get("ENV_FILE", ".env"), extra="ignore")
 
     # ---- Modo / travas ----------------------------------------------------
     dry_run: bool = True
@@ -51,6 +53,13 @@ class Settings(BaseSettings):
     ws_max_hz: float = 10.0
     binance_api_key: str = ""
     binance_api_secret: str = ""
+    # ações EUA (Alpaca, conta PAPER) e câmbio (OANDA, conta demo): só dados de mercado
+    alpaca_api_key: str = ""
+    alpaca_api_secret: str = ""
+    alpaca_feed: str = "iex"              # iex = grátis
+    oanda_api_token: str = ""
+    oanda_account_id: str = ""
+    oanda_env: str = "practice"           # só demo; conta real é recusada
 
     LIVE_CONFIRM_PHRASE: str = "I_UNDERSTAND_REAL_MONEY_RISK"
 
@@ -63,6 +72,8 @@ class Settings(BaseSettings):
 
     @model_validator(mode="after")
     def _guard_live(self):
+        if self.live_trading and not self.dry_run and self.exchange.lower() != "binance":
+            raise ValueError("LIVE bloqueado para ações/câmbio: esta instância é só simulação.")
         # Travas: LIVE só com DRY_RUN=false + LIVE_TRADING=true + token exato.
         if self.live_trading and not self.dry_run:
             if self.live_confirm_token != self.LIVE_CONFIRM_PHRASE:
@@ -94,6 +105,8 @@ class Settings(BaseSettings):
 
     def public_dict(self) -> dict:
         d = self.model_dump(exclude={"binance_api_key", "binance_api_secret",
+                                     "alpaca_api_key", "alpaca_api_secret", "oanda_api_token",
+                                     "oanda_account_id",
                                      "live_confirm_token", "kill_resume_token",
                                      "LIVE_CONFIRM_PHRASE", "database_url"})
         d["mode"] = self.mode

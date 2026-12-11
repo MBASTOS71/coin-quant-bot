@@ -183,6 +183,31 @@ trading ao vivo mostra.
 
 Depende do motor quant (`engine/strategy`, `engine/models`, `engine/backtest`).
 
+## Outros mercados: ações dos EUA e câmbio (paper)
+
+O mesmo motor roda em instâncias separadas, ao lado da cripto, cada uma com
+porta, estado salvo e símbolos próprios. Só dados de mercado vêm de fora; a
+execução é sempre o paper broker (LIVE é recusado para esses mercados).
+
+| instância | dados ao vivo (grátis) | dashboard | API | config | atalho |
+|---|---|---|---|---|---|
+| cripto | Binance (público) | :5173 | :8000 | `.env` | `scripts\iniciar_simulacao.bat` |
+| ações/ETFs EUA | Alpaca, feed IEX (conta paper) | :5174 | :8001 | `.env.acoes` | `scripts\iniciar_acoes.bat` |
+| câmbio | OANDA v20 (conta demo/practice) | :5175 | :8002 | `.env.cambio` | `scripts\iniciar_cambio.bat` |
+
+- Ações: `AAPL/USD` etc., fração a partir de US$ 1, só no pregão regular
+  (9h30-16h de Nova York). Entradas limitadas a 15h-19h UTC para não dormir posicionado.
+- Câmbio: pares com o dólar na frente entram invertidos (`JPY/USD` = vender USD/JPY),
+  para a banca ficar em dólar. Custo = spread; sem alavancagem.
+- Chaves só em `.env.acoes` / `.env.cambio` (ignorados pelo git).
+
+Teste histórico sem conta (candles de 1 min do Yahoo, ~30 dias):
+
+```bash
+python -m engine.sim.market_history --market acoes     # ou --market cambio
+ENV_FILE=.env.acoes.example python -m engine.sim.backtest --no-download --data-dir data/replay_mercados
+```
+
 ## Variáveis de ambiente
 
 Todas em `.env.example`. Valores padrão = configuração confirmada para banca baixa.

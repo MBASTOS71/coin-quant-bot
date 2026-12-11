@@ -13,3 +13,9 @@ data/*.csv.gz
 *.log
 .DS_Store
 data/state/
+
+# instâncias de ações/câmbio (as chaves ficam só na sua máquina)
+.env.*
+!.env.example
+!.env.*.example
+data/replay_mercados/

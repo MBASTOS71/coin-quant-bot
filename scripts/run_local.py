@@ -36,7 +36,8 @@ def _load_dotenv(path: str = ".env") -> None:
         pass
 
 
-_load_dotenv()
+# ENV_FILE=.env.acoes / .env.cambio sobe outra instância (outra porta, outro estado)
+_load_dotenv(os.environ.get("ENV_FILE", ".env"))
 # simulação longa: salva a cada minuto e retoma de onde parou após reiniciar o PC
 if not os.environ.get("STATE_PATH"):
     os.environ["STATE_PATH"] = "data/state/paper_state.pkl"

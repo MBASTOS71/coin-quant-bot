@@ -24,9 +24,9 @@ from typing import Any, Optional
 from pydantic import BaseModel
 
 from engine.config import Settings
-from engine.connectors.exchange_info import load_filters
 from engine.connectors.orderbook import OrderBook
 from engine.execution.order_queue import OrderQueue
+from engine.markets import load_market_filters
 from engine.execution.paper_broker import PaperBroker
 from engine.execution.portfolio import Portfolio as BrokerPortfolio
 from engine.execution.types import WorkingOrder
@@ -48,7 +48,7 @@ class QuantPipeline:
         self.bus = bus
         self.trace = DecisionTrace()
         self.strategy = ContinuousStrategy(StrategyConfig.from_settings(settings), self.trace)
-        self.filters = filters if filters is not None else load_filters(settings.symbols)
+        self.filters = filters if filters is not None else load_market_filters(settings)
         self.portfolio = BrokerPortfolio(cash=settings.paper_starting_capital, mode=TradeMode.PAPER)
         self.books: dict[str, OrderBook] = {}
         self.broker = PaperBroker(self.portfolio, self.filters, settings.taker_fee_bps,

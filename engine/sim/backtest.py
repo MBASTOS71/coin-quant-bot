@@ -267,7 +267,7 @@ def main(argv: list[str] | None = None) -> None:
         5000 if a.interval in ("1s", "aggTrades") else 0)
     synth = BookSynth(levels=5, noise=False)
     events = iter_events(symbols, root, book_ms, synth, prefer=a.interval, ticks=False)
-    label = f"Binance {a.interval}" + ("" if a.no_download else f", {a.days}d")
+    label = f"{s.exchange} {a.interval}" + ("" if a.no_download else f", {a.days}d")
     rep, curve = run_backtest(events, s, a.fee_bps, a.capital, trace_lines=a.trace,
                               data_label=label)
 

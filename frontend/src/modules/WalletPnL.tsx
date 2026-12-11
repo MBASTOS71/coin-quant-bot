@@ -2,7 +2,7 @@ import { useMemo } from 'react'
 import { Badge, Panel, Stat } from '../components/Panel'
 import { EChart, axisCommon, type EOption } from '../components/EChart'
 import { buf, fillVwap, useTick, useUI } from '../lib/store'
-import { C, fmtPx, fmtSigned, fmtUsd, pct, short } from '../lib/theme'
+import { C, fmtPx, fmtSigned, fmtUsd, pct, quoteOf, short } from '../lib/theme'
 
 export function WalletPnL() {
   useTick(400)
@@ -16,7 +16,7 @@ export function WalletPnL() {
   const fv = fillVwap(sel)
   const wr = pct(pf?.win_rate)
   return (
-    <Panel title="Wallet" sub={`paper · ${h?.config.paper_starting_capital ?? 100} USDT`} right={<Badge tone="warn">PAPER</Badge>}>
+    <Panel title="Wallet" sub={`paper · ${h?.config.paper_starting_capital ?? 100} ${quoteOf(h?.symbols)}`} right={<Badge tone="warn">PAPER</Badge>}>
       <div className="flex h-full flex-col gap-2 p-2.5">
         <div>
           <div className="text-[9.5px] uppercase tracking-[0.14em] text-dim">All-time PnL</div>
