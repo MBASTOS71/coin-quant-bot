@@ -7,7 +7,7 @@ import { LiveTrades } from './modules/LiveTrades'
 import { InventoryHedge } from './modules/InventoryHedge'
 import { KalmanPanel } from './modules/KalmanPanel'
 import { DecisionTrace, PhasePortrait } from './modules/DecisionTrace'
-import { Torus } from './modules/Torus'
+import { NeuralRow } from './modules/NeuralSphere'
 
 export default function App() {
   return (
@@ -28,16 +28,18 @@ export default function App() {
           <FillArrival />
         </div>
 
-        {/* linha 2: torus | live trades + inventory & hedge */}
-        <div className="col-span-12 h-[520px] lg:col-span-5">
-          <Torus />
-        </div>
-        <div className="col-span-12 grid h-[520px] grid-rows-[1fr_1fr] gap-1.5 lg:col-span-7">
+        {/* linha 2: Neural Sphere (grande) ligada à Score Ladder */}
+        <NeuralRow />
+
+        {/* linha 3: live trades | inventory & hedge */}
+        <div className="col-span-12 h-[300px] lg:col-span-7">
           <LiveTrades />
+        </div>
+        <div className="col-span-12 h-[300px] lg:col-span-5">
           <InventoryHedge />
         </div>
 
-        {/* linha 3: kalman | decision trace | phase portrait */}
+        {/* linha 4: kalman | decision trace | phase portrait */}
         <div className="col-span-12 h-[330px] lg:col-span-6">
           <KalmanPanel />
         </div>

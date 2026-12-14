@@ -13,6 +13,7 @@
   --color-warn: #F5B841;
   --color-info: #4FA3FF;
   --color-violet: #A78BFA;
+  --color-grid: #161D29;
   --font-mono: "JetBrains Mono", "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 }
 
@@ -35,3 +36,9 @@ body {
 
 ::-webkit-scrollbar { width: 6px; height: 6px; }
 ::-webkit-scrollbar-thumb { background: #1E2633; border-radius: 3px; }
+
+/* ligações Neural Sphere -> Score Ladder */
+@keyframes linkDraw { from { stroke-dasharray: 1 1; stroke-dashoffset: 1 } to { stroke-dasharray: 1 1; stroke-dashoffset: 0 } }
+.link-draw { animation: linkDraw .9s ease-out both; }
+@keyframes linkFlow { from { stroke-dashoffset: 0 } to { stroke-dashoffset: -0.275 } }
+.link-flow { animation: linkFlow 2.4s linear infinite; }

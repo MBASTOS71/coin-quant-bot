@@ -25,6 +25,28 @@ function pulse(p: Omit<Pulse, 'at'>) {
   if (buf.pulses.length > MAX_PULSES) buf.pulses.splice(0, buf.pulses.length - MAX_PULSES)
 }
 export const MAX_DECISIONS = 300
+export const MAX_SCORED = 40
+
+/** Decisão relevante do robô (compra, venda, saída ou sinal barrado) com nota 0-100. */
+export interface Scored {
+  id: string; ts: number; symbol: string; action: 'BUY' | 'SELL' | 'FLATTEN' | 'BLOCKED'
+  price: number; edge: number; threshold: number; passed: number; total: number
+  confidence: number | null; score: number; at: number; failed: string[]
+}
+
+/**
+ * Nota (0-100) = força da vantagem (até 60) + regras de risco aprovadas (até 25)
+ * + confiança do modelo (até 15). Vantagem = 2x o limiar já dá os 60 pontos.
+ */
+export function scoreOf(edge: number, threshold: number, passed: number, total: number, conf: number | null) {
+  const ratio = threshold > 0 ? Math.max(0, edge) / threshold : 0
+  const e = Math.min(1, ratio / 2) * 60
+  const r = total ? (passed / total) * 25 : 12.5
+  const c = conf == null ? 7.5 : Math.max(0, Math.min(1, conf)) * 15
+  return Math.round(Math.max(0, Math.min(100, e + r + c)))
+}
+
+const lastScoredBlock: Record<string, number> = {}
 export const MAX_PHASE = 600
 
 export const buf = {
@@ -44,6 +66,8 @@ export const buf = {
   lastMsgAt: 0,
   /** fila de ações para o Neural Shell desenhar (consumida pela cena 3D) */
   pulses: [] as Pulse[],
+  /** decisões com nota para a Score Ladder (mais recente primeiro) */
+  scored: [] as Scored[],
 }
 
 function push<T>(arr: T[], x: T, max: number) {
@@ -128,6 +152,26 @@ export function apply(m: WsEnvelope) {
       const t = m.data
       const failed = (t.checks ?? []).filter((c) => !c.passed).map((c) => c.rule)
       if (t.action === 'BLOCKED') pulse({ symbol: t.symbol, kind: 'reject', usd: 0, edge: t.edge_bps ?? 0 })
+      if (t.action === 'BUY' || t.action === 'SELL' || t.action === 'FLATTEN' || t.action === 'BLOCKED') {
+        // sinais barrados: no máx. 1 por ativo a cada 30 s, para a escada não virar ruído
+        const now = performance.now()
+        if (t.action !== 'BLOCKED' || now - (lastScoredBlock[t.symbol] ?? -1e9) > 30000) {
+          if (t.action === 'BLOCKED') lastScoredBlock[t.symbol] = now
+          const checks = t.checks ?? []
+          const passed = checks.filter((c) => c.passed).length
+          const sig = buf.signal[t.symbol]
+          const edge = t.edge_bps ?? (t.action === 'SELL' ? sig?.edge_sell_bps : sig?.edge_buy_bps) ?? 0
+          const threshold = t.threshold_bps ?? sig?.threshold_bps ?? 0
+          const price = (t.action === 'BUY' ? t.best_ask : t.action === 'SELL' || t.action === 'FLATTEN' ? t.best_bid : null)
+            ?? buf.tick[t.symbol]?.mid ?? t.fair_price ?? 0
+          const conf = sig?.confidence ?? null
+          unshift(buf.scored, {
+            id: t.id, ts: t.ts, symbol: t.symbol, action: t.action, price, edge, threshold,
+            passed, total: checks.length, confidence: conf, at: now, failed,
+            score: scoreOf(edge, threshold, passed, checks.length, conf),
+          }, MAX_SCORED)
+        }
+      }
       unshift(buf.decisions, {
         ts: t.ts, symbol: t.symbol, kind: t.action.toLowerCase(), level: ACTION_LEVEL[t.action] ?? 'info',
         msg: failed.length ? `${t.message} [x ${failed.join(', ')}]` : t.message,
