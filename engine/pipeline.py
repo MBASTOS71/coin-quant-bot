@@ -61,6 +61,7 @@ class QuantPipeline:
         self._last_pub: dict[tuple[str, str], int] = {}
         self._last_kill_sync = 0
         self.now_ms = 0
+        self._maker_open: dict[str, tuple[str, int]] = {}
 
     # ------------------------------------------------------------ saída
     def _emit(self, topic: str, model: BaseModel | dict, symbol: Optional[str] = None) -> None:
@@ -90,13 +91,35 @@ class QuantPipeline:
         self.strategy.on_fill(f.symbol, f.side, f.qty, f.price, f.ts, fee_bps)
 
     def _submit(self, intent, ts: int) -> None:
+        # modo maker: só ENTRADAS ficam paradas no melhor bid (post-only); saídas e stops
+        # continuam a mercado, para nunca ficar preso numa posição perdedora
+        book = self.books.get(intent.symbol)
+        maker = (getattr(self.s, "order_mode", "taker") == "maker" and intent.side.value == "BUY"
+                 and not intent.flatten and book is not None and book.best_bid)
         wo = WorkingOrder(
-            intent.symbol, intent.side, qty=intent.qty, type=OrderType.MARKET,
+            intent.symbol, intent.side, qty=intent.qty,
+            type=OrderType.LIMIT_MAKER if maker else OrderType.MARKET,
+            price=book.best_bid if maker else None,
             expected_edge_bps=intent.edge_bps, reason=intent.reason, signal_ts=intent.ts, ts=ts,
         )
         order = self.queue.process(wo, now=ts)
+        if maker and not order.is_done and order.filled_qty <= 0:
+            self._maker_open[intent.symbol] = (order.id, ts + int(self.s.maker_timeout_s * 1000))
+            return
         if order.filled_qty <= 0:
             self.strategy.on_reject(intent.symbol, ts, order.reject_reason or order.status.value)
+
+    def _expire_makers(self, ts: int) -> None:
+        for sym, (oid, deadline) in list(self._maker_open.items()):
+            o = self.broker.open_orders.get(oid)
+            if o is None:  # executou (fill já repassado à estratégia) ou foi cancelada
+                del self._maker_open[sym]
+            elif ts >= deadline:
+                filled = o.filled_qty
+                self.queue.cancel(oid)
+                del self._maker_open[sym]
+                if filled <= 0:
+                    self.strategy.on_reject(sym, ts, f"maker não executou em {self.s.maker_timeout_s:g}s")
 
     # ------------------------------------------------------------ eventos
     async def on_event(self, ev) -> None:
@@ -120,6 +143,8 @@ class QuantPipeline:
         if not book.is_valid():
             return
         self.broker.on_book(book)
+        if self._maker_open:
+            self._expire_makers(ts)
 
         # kill switch: Redis coin:kill (1 Hz) + perda diária do RiskManager
         if self.bus is not None and ts - self._last_kill_sync >= 1000:

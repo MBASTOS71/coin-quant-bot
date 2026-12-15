@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Tendência semanal · PAPER</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  :root { --bg:#0B0E14; --panel:#0F131B; --line:#1E2633; --dim:#5B6678; --mute:#8A95A8; --ink:#D7DEE9;
+          --buy:#10D9A0; --sell:#FF5F57; --warn:#F5B841; --info:#4FA3FF; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:13px/1.4 "JetBrains Mono","IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace; font-variant-numeric:tabular-nums; }
+  header { display:flex; align-items:center; gap:12px; padding:10px 14px; border-bottom:1px solid var(--line); }
+  header b { letter-spacing:.14em; text-transform:uppercase; font-size:12px; }
+  .badge { border:1px solid; border-radius:2px; padding:1px 6px; font-size:10px; font-weight:700; letter-spacing:.1em; }
+  .grid { display:grid; grid-template-columns: repeat(12, 1fr); gap:6px; padding:6px; }
+  .panel { background:var(--panel); border:1px solid var(--line); border-radius:3px; padding:10px 12px; min-width:0; }
+  .t { font-size:10px; color:var(--dim); text-transform:uppercase; letter-spacing:.14em; margin-bottom:6px; }
+  .big { font-size:30px; font-weight:700; }
+  .row { display:flex; gap:18px; flex-wrap:wrap; }
+  .k { font-size:10px; color:var(--dim); text-transform:uppercase; letter-spacing:.12em; }
+  .v { font-size:16px; font-weight:600; }
+  table { width:100%; border-collapse:collapse; font-size:11.5px; }
+  td, th { padding:5px 6px; border-bottom:1px solid var(--line); text-align:left; vertical-align:top; }
+  th { color:var(--dim); font-weight:400; font-size:10px; text-transform:uppercase; letter-spacing:.12em; }
+  .bar { position:relative; height:8px; background:#161D29; border-radius:1px; margin-top:6px; }
+  .bar i { position:absolute; top:-3px; bottom:-3px; width:1px; background:var(--ink); left:50%; }
+  .bar b { position:absolute; top:0; bottom:0; border-radius:1px; }
+  .help { color:var(--mute); font-size:11.5px; }
+  @media (max-width: 900px) { .grid > * { grid-column: span 12 !important; } }
+</style>
+</head>
+<body>
+<header>
+  <b>Tendência semanal</b><span style="color:var(--dim)">· BTC + ETH · média de 200 dias · conferida 1x por semana</span>
+  <span class="badge" style="color:var(--warn);border-color:var(--warn)">● PAPER</span>
+  <span class="badge" style="color:var(--mute);border-color:var(--line)">sem dinheiro real</span>
+  <span id="clock" style="margin-left:auto;color:var(--mute)"></span>
+</header>
+<div class="grid">
+  <div class="panel" style="grid-column: span 4">
+    <div class="t">Carteira</div>
+    <div class="big" id="eq">—</div>
+    <div id="ret" style="margin-bottom:10px"></div>
+    <div class="row">
+      <div><div class="k">em USDT</div><div class="v" id="cash">—</div></div>
+      <div><div class="k">operações</div><div class="v" id="trades">—</div></div>
+      <div><div class="k">taxas pagas</div><div class="v" id="fees">—</div></div>
+    </div>
+    <div class="help" style="margin-top:10px">Início: <span id="start"></span><br>Próxima conferência: <span id="next" style="color:var(--warn)"></span></div>
+  </div>
+  <div class="panel" style="grid-column: span 8">
+    <div class="t">Evolução da carteira (USDT)</div>
+    <svg id="curve" viewBox="0 0 600 150" preserveAspectRatio="none" style="width:100%;height:150px"></svg>
+  </div>
+  <div id="assets" style="grid-column: span 12; display:grid; grid-template-columns: repeat(auto-fit, minmax(300px,1fr)); gap:6px"></div>
+  <div class="panel" style="grid-column: span 12">
+    <div class="t">Decisões (mais recente primeiro)</div>
+    <table><thead><tr><th>quando (UTC)</th><th>ativo</th><th>ação</th><th>motivo</th></tr></thead><tbody id="dec"></tbody></table>
+  </div>
+  <div class="panel help" style="grid-column: span 12">
+    Como funciona: toda segunda-feira 00:00 UTC (domingo 21h em Brasília), para cada moeda, se o fechamento de domingo estiver
+    <b style="color:var(--buy)">acima</b> da média dos últimos 200 dias, a moeda fica comprada (metade da banca); se estiver
+    <b style="color:var(--sell)">abaixo</b>, fica em USDT. Taxa de 0,10% por operação. No teste de 3 anos: +7,5%, queda máxima −40%.
+  </div>
+</div>
+<script>
+const $ = (id) => document.getElementById(id)
+const usd = (x, d = 2) => (x < 0 ? '-' : '') + Math.abs(x).toLocaleString('pt-BR', { minimumFractionDigits: d, maximumFractionDigits: d })
+const ACT = { BUY: ['COMPRA', 'var(--buy)'], SELL: ['VENDA', 'var(--sell)'], HOLD: ['MANTÉM', 'var(--mute)'] }
+function tick() { $('clock').textContent = new Date().toISOString().slice(11, 19) + ' UTC' }
+setInterval(tick, 1000); tick()
+async function load() {
+  let s
+  try { s = await (await fetch('/state', { cache: 'no-store' })).json() } catch { return }
+  $('eq').textContent = usd(s.equity, 4) + ' USDT'
+  $('ret').innerHTML = `<span style="color:${s.return_pct >= 0 ? 'var(--buy)' : 'var(--sell)'}">${s.return_pct >= 0 ? '+' : ''}${s.return_pct.toFixed(2)}%</span> <span style="color:var(--dim)">desde ${usd(s.capital)} USDT</span>`
+  $('cash').textContent = usd(s.cash)
+  $('trades').textContent = s.trades
+  $('fees').textContent = usd(s.fees, 4)
+  $('start').textContent = s.started_at
+  $('next').textContent = s.next_check
+  $('assets').innerHTML = s.symbols.map((sym) => {
+    const px = s.marks[sym] ?? 0, sma = s.sma[sym] ?? 0, close = s.close[sym] ?? 0, q = s.qty[sym] ?? 0
+    const dist = sma ? (close / sma - 1) * 100 : 0
+    const live = sma ? (px / sma - 1) * 100 : 0
+    const w = Math.min(50, Math.abs(live))
+    const on = q > 0
+    return `<div class="panel"><div class="t">${sym}</div>
+      <div class="row"><div><div class="k">preço agora</div><div class="v">${usd(px)}</div></div>
+      <div><div class="k">média 200 dias</div><div class="v">${usd(sma)}</div></div>
+      <div><div class="k">posição</div><div class="v" style="color:${on ? 'var(--buy)' : 'var(--mute)'}">${on ? 'COMPRADO' : 'EM USDT'}</div></div></div>
+      <div class="bar"><b style="${live >= 0 ? 'left:50%' : 'right:50%'};width:${w}%;background:${live >= 0 ? 'var(--buy)' : 'var(--sell)'}"></b><i></i></div>
+      <div class="help" style="margin-top:6px">preço ${live >= 0 ? 'acima' : 'abaixo'} da média: <b style="color:${live >= 0 ? 'var(--buy)' : 'var(--sell)'}">${live >= 0 ? '+' : ''}${live.toFixed(1)}%</b>
+      · último domingo: ${dist >= 0 ? '+' : ''}${dist.toFixed(1)}%</div></div>`
+  }).join('')
+  $('dec').innerHTML = s.decisions.slice(0, 40).map((d) => {
+    const [l, c] = ACT[d.action] ?? [d.action, 'var(--ink)']
+    return `<tr><td>${new Date(d.ts).toISOString().slice(0, 16).replace('T', ' ')}</td><td>${d.symbol}</td><td style="color:${c};font-weight:700">${l}</td><td>${d.msg}</td></tr>`
+  }).join('') || '<tr><td colspan="4" style="color:var(--dim)">aguardando a primeira conferência…</td></tr>'
+  const c = s.curve
+  if (c.length > 1) {
+    const ys = c.map((p) => p[1]), lo = Math.min(...ys, s.capital), hi = Math.max(...ys, s.capital)
+    const x = (i) => (i / (c.length - 1)) * 600, y = (v) => 140 - ((v - lo) / (hi - lo || 1)) * 130
+    const pts = c.map((p, i) => `${x(i).toFixed(1)},${y(p[1]).toFixed(1)}`).join(' ')
+    $('curve').innerHTML = `<line x1="0" x2="600" y1="${y(s.capital)}" y2="${y(s.capital)}" stroke="#5B6678" stroke-dasharray="4 4"/>
+      <polyline points="${pts}" fill="none" stroke="${s.equity >= s.capital ? '#10D9A0' : '#FF5F57'}" stroke-width="2" vector-effect="non-scaling-stroke"/>`
+  } else {
+    $('curve').innerHTML = `<text x="300" y="80" fill="#5B6678" font-size="12" text-anchor="middle">a curva aparece após algumas horas</text>`
+  }
+}
+load(); setInterval(load, 15000)
+</script>
+</body>
+</html>

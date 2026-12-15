@@ -103,6 +103,10 @@ def load_state(path: str | Path, settings, bus: Any = None) -> Optional[Any]:
     p.s = settings
     p.bus = bus
     p._out = []
+    if not hasattr(p, "_maker_open"):  # estado salvo antes do modo maker
+        p._maker_open = {}
+    p._maker_open.clear()  # ordens abertas não sobrevivem ao reinício
+    p.broker.open_orders.clear()
     p.queue._q = asyncio.Queue(maxsize=256)
     p.queue.on_event = p._emit
     p.trace.subscribe(lambda e: p._emit("trace", e))

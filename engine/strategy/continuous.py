@@ -86,6 +86,8 @@ class StrategyConfig:
             compounding=s.compounding,
             max_position_pct=s.max_position_pct,
             max_daily_loss_pct=s.max_daily_loss_pct,
+            take_profit_bps=s.take_profit_bps,
+            stop_loss_bps=s.stop_loss_bps,
             session_filter=s.session_filter_enabled,
             session_hours_utc=tuple(s.session_windows()),
             edge=EdgeConfig(

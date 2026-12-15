@@ -38,6 +38,10 @@ class Settings(BaseSettings):
     max_daily_loss_pct: float = 0.03
     max_slippage_bps: float = 10.0
     edge_cost_multiplier: float = 2.0
+    take_profit_bps: float = 60.0         # alvo líquido de taxas por operação
+    stop_loss_bps: float = 80.0           # perda líquida máxima por operação
+    order_mode: str = "taker"             # taker | maker (entradas como LIMIT_MAKER no melhor bid)
+    maker_timeout_s: float = 12.0         # cancela a entrada maker não executada após N s
     min_notional_usd: float = 10.0
     taker_fee_bps: float = 10.0           # Binance spot padrão 0,10%
     maker_fee_bps: float = 10.0
